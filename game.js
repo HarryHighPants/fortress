@@ -1338,10 +1338,10 @@
             }
           }
         } else {
-          // 1x at the edge of the grass circle, scaling linearly to 2x at 2× diameter away
+          // 1x at the edge of the grass circle, scaling linearly to 3x at 2× diameter away
           const diameter = combatRingRadius * 2;
           const approachMult = dist > combatRingRadius
-            ? 1 + (dist - combatRingRadius) / (2 * diameter)
+            ? 1 + ((dist - combatRingRadius) / diameter)
             : 1.0;
           desiredVx = (dx / dist) * u.speed * approachMult;
           desiredVy = (dy / dist) * u.speed * approachMult;
@@ -2236,8 +2236,8 @@
       ctx.fill();
     }
 
-    // Scale pile size smoothly from 0..150g+
-    const ratio = Math.max(0, Math.min(1, gold / 150));
+    // Scale pile size smoothly up to ~420g so it still grows visibly in late rounds
+    const ratio = Math.max(0, Math.min(1, Math.pow(Math.max(0, gold) / 420, 0.72)));
     const visibleCoins = gold >= 1 ? Math.max(1, Math.round(ratio * TOPDOWN_COINS.length)) : 0;
     if (visibleCoins === 0) {
       ctx.restore();
