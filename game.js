@@ -23,10 +23,10 @@
       counteredByKey: '2',
       counteredByName: 'Archers',
       counteredByIcon: '🏹',
-      playerColor: '#38bdf8',
-      playerAccent: '#e0f2fe',
-      enemyColor: '#ef4444',
-      enemyAccent: '#fecaca',
+      playerColor: '#2563eb',
+      playerAccent: '#93c5fd',
+      enemyColor: '#dc2626',
+      enemyAccent: '#fca5a5',
     },
     ranged: {
       id: 'ranged',
@@ -46,10 +46,10 @@
       counteredByKey: '3',
       counteredByName: 'Cavalry',
       counteredByIcon: '🐎',
-      playerColor: '#22c55e',
-      playerAccent: '#bbf7d0',
-      enemyColor: '#fb923c',
-      enemyAccent: '#ffedd5',
+      playerColor: '#2563eb',
+      playerAccent: '#93c5fd',
+      enemyColor: '#dc2626',
+      enemyAccent: '#fca5a5',
     },
     cavalry: {
       id: 'cavalry',
@@ -69,10 +69,10 @@
       counteredByKey: '1',
       counteredByName: 'Pikemen',
       counteredByIcon: '🛡️',
-      playerColor: '#facc15',
-      playerAccent: '#fef9c3',
-      enemyColor: '#d946ef',
-      enemyAccent: '#f5d0fe',
+      playerColor: '#2563eb',
+      playerAccent: '#93c5fd',
+      enemyColor: '#dc2626',
+      enemyAccent: '#fca5a5',
     },
   };
 
@@ -2497,52 +2497,113 @@
   function drawUnitSprite(type, team, radius, hitFlash, targetCtx = ctx) {
     const c = targetCtx;
     const spec = UNIT_TYPES[type];
-    const baseColor = team === 'player' ? spec.playerColor : spec.enemyColor;
-    const fill = hitFlash > 0 ? '#ffffff' : baseColor;
+    const teamFill = hitFlash > 0 ? '#ffffff' : team === 'player' ? spec.playerColor : spec.enemyColor;
+    const teamHighlight = hitFlash > 0 ? '#ffffff' : team === 'player' ? spec.playerAccent : spec.enemyAccent;
 
     if (type === 'melee') {
-      // PIKEMAN: pure minimal circle with a long sharp point
+      // PIKEMAN: Team-colored soldier circle + ONE iconic long pike (oak shaft + bright steel tip)
       const tipX = radius + 17;
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 2.6;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-radius * 0.65, radius * 0.42);
+      c.lineTo(tipX - 5, radius * 0.42);
+      c.stroke();
+
       c.fillStyle = '#f8fafc';
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.4;
+      c.lineWidth = 1;
       c.beginPath();
-      c.moveTo(tipX, 0);
-      c.lineTo(radius * 0.45, -3.5);
-      c.lineTo(radius * 0.45, 3.5);
+      c.moveTo(tipX + 2.5, radius * 0.42);
+      c.lineTo(tipX - 6, radius * 0.42 - 3);
+      c.lineTo(tipX - 6, radius * 0.42 + 3);
       c.closePath();
       c.fill();
       c.stroke();
 
-      c.fillStyle = fill;
+      c.fillStyle = teamFill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.8;
       c.beginPath();
       c.arc(0, 0, radius, 0, Math.PI * 2);
       c.fill();
       c.stroke();
+
+      c.fillStyle = teamHighlight;
+      c.beginPath();
+      c.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
+      c.fill();
     } else if (type === 'ranged') {
-      // ARCHER: pure minimal triangle
-      c.fillStyle = fill;
+      // ARCHER: Sleek team-colored chevron body + ONE iconic bold curved golden-wood bow
+      c.strokeStyle = 'rgba(241, 245, 249, 0.85)';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(radius * 0.65, -radius * 1.18);
+      c.lineTo(radius * 0.65, radius * 1.18);
+      c.stroke();
+
+      c.strokeStyle = '#f59e0b';
+      c.lineWidth = 3;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(radius * 0.65, -radius * 1.18);
+      c.quadraticCurveTo(radius * 1.65, 0, radius * 0.65, radius * 1.18);
+      c.stroke();
+
+      c.fillStyle = teamFill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.8;
       c.lineJoin = 'round';
       c.beginPath();
-      c.moveTo(radius * 1.38, 0);
-      c.lineTo(-radius * 1.0, -radius * 1.08);
-      c.lineTo(-radius * 1.0, radius * 1.08);
+      c.moveTo(radius * 0.78, 0);
+      c.lineTo(-radius * 0.9, -radius * 0.9);
+      c.lineTo(-radius * 0.52, 0);
+      c.lineTo(-radius * 0.9, radius * 0.9);
       c.closePath();
       c.fill();
       c.stroke();
+
+      c.fillStyle = teamHighlight;
+      c.beginPath();
+      c.arc(-radius * 0.14, 0, radius * 0.36, 0, Math.PI * 2);
+      c.fill();
     } else {
-      // CAVALRY: pure minimal long oval
-      c.fillStyle = fill;
+      // CAVALRY: Sleek high-contrast mount (warm cream for player, charcoal-steel for enemy) + team-colored rider circle
+      const horseBody = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#e7d5b8' : '#52525b';
+      const horseMane = team === 'player' ? '#78350f' : '#18181b';
+
+      // Clean elongated horse capsule
+      c.fillStyle = horseBody;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.8;
       c.beginPath();
-      c.ellipse(0, 0, radius * 1.55, radius * 0.64, 0, 0, Math.PI * 2);
+      c.roundRect(-radius * 1.4, -radius * 0.56, radius * 2.8, radius * 1.12, radius * 0.56);
       c.fill();
       c.stroke();
+
+      // Mane stripe at front nose so facing direction is unmistakable
+      c.strokeStyle = horseMane;
+      c.lineWidth = 2.4;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(radius * 0.55, 0);
+      c.lineTo(radius * 1.28, 0);
+      c.stroke();
+
+      // Team-colored rider seated in the center
+      c.fillStyle = teamFill;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(-radius * 0.18, 0, radius * 0.52, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
+      c.fillStyle = teamHighlight;
+      c.beginPath();
+      c.arc(-radius * 0.18, 0, radius * 0.22, 0, Math.PI * 2);
+      c.fill();
     }
   }
 
@@ -3135,32 +3196,40 @@
       <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(-52 210 122)">weak to</text>
       <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(52 110 122)">weak to</text>
 
-      <!-- TOP-LEFT: Cavalry (3) — pure minimal long oval -->
+      <!-- TOP-LEFT: Cavalry (3) — blue rider on sleek cream horse -->
       <g transform="translate(72, 54)">
-        <circle r="28" fill="rgba(234, 179, 8, 0.16)" stroke="#facc15" stroke-width="2"/>
+        <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
         <g transform="rotate(-28) scale(1.15)">
-          <ellipse rx="15" ry="6.2" fill="#facc15" stroke="#0f172a" stroke-width="1.8"/>
+          <rect x="-14" y="-5.5" width="28" height="11" rx="5.5" fill="#e7d5b8" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="6" y1="0" x2="13" y2="0" stroke="#78350f" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="-2" cy="0" r="5.2" fill="#2563eb" stroke="#0f172a" stroke-width="1.4"/>
+          <circle cx="-2" cy="0" r="2.2" fill="#93c5fd"/>
         </g>
-        <text y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="800">Cavalry [3]</text>
+        <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
 
-      <!-- TOP-RIGHT: Pikemen (1) — clean circle with long point -->
+      <!-- TOP-RIGHT: Pikemen (1) — blue soldier with long pike -->
       <g transform="translate(248, 54)">
-        <circle r="28" fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="2"/>
+        <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
         <g transform="translate(-4, 2) rotate(-32) scale(1.2)">
-          <polygon points="22,0 5,-3.6 5,3.6" fill="#f8fafc" stroke="#0f172a" stroke-width="1.2"/>
-          <circle r="8.5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8"/>
+          <line x1="-5" y1="3.5" x2="16" y2="3.5" stroke="#b45309" stroke-width="2.4" stroke-linecap="round"/>
+          <polygon points="22,3.5 14.5,0.8 14.5,6.2" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>
+          <circle r="7.5" fill="#2563eb" stroke="#0f172a" stroke-width="1.6"/>
+          <circle r="3.4" fill="#93c5fd"/>
         </g>
-        <text y="42" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">Pikemen [1]</text>
+        <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Pikemen [1]</text>
       </g>
 
-      <!-- BOTTOM-CENTER: Archers (2) — clean triangle -->
+      <!-- BOTTOM-CENTER: Archers (2) — blue archer with bold curved wooden bow -->
       <g transform="translate(160, 168)">
-        <circle r="28" fill="rgba(34, 197, 94, 0.16)" stroke="#22c55e" stroke-width="2"/>
-        <g transform="rotate(-28) scale(1.3)">
-          <polygon points="11,0 -8,-8.5 -8,8.5" fill="#22c55e" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
+        <g transform="translate(-2, 1) rotate(-28) scale(1.25)">
+          <line x1="5.5" y1="-9.5" x2="5.5" y2="9.5" stroke="#e2e8f0" stroke-width="1"/>
+          <path d="M 5.5,-9.5 Q 13.5,0 5.5,9.5" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/>
+          <polygon points="6,0 -6.5,-7 -4,0 -6.5,7" fill="#2563eb" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+          <circle cx="-1" cy="0" r="2.8" fill="#93c5fd"/>
         </g>
-        <text y="42" text-anchor="middle" fill="#86efac" font-size="12" font-weight="800">Archers [2]</text>
+        <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Archers [2]</text>
       </g>
     </svg>
     `;
