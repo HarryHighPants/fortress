@@ -2501,9 +2501,9 @@
     const teamHighlight = hitFlash > 0 ? '#ffffff' : team === 'player' ? spec.playerAccent : spec.enemyAccent;
 
     if (type === 'melee') {
-      // PIKEMAN: Team-colored soldier circle + ONE iconic long pike (oak shaft + bright steel tip)
+      // PIKEMAN: Team-colored soldier circle + ONE iconic long silver-grey pike
       const tipX = radius + 17;
-      c.strokeStyle = '#b45309';
+      c.strokeStyle = '#cbd5e1';
       c.lineWidth = 2.6;
       c.lineCap = 'round';
       c.beginPath();
@@ -2569,9 +2569,9 @@
       c.arc(-radius * 0.14, 0, radius * 0.36, 0, Math.PI * 2);
       c.fill();
     } else {
-      // CAVALRY: Sleek high-contrast mount (warm cream for player, charcoal-steel for enemy) + team-colored rider circle
-      const horseBody = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#e7d5b8' : '#52525b';
-      const horseMane = team === 'player' ? '#78350f' : '#18181b';
+      // CAVALRY: Classic warm brown warhorse (deep chestnut for enemy) + team-colored rider circle
+      const horseBody = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#8b5a2b' : '#4a2c18';
+      const horseMane = team === 'player' ? '#3b1f0b' : '#1c1008';
 
       // Clean elongated horse capsule
       c.fillStyle = horseBody;
@@ -3046,15 +3046,14 @@
         drawUnitSprite('ranged', 'player', winSpec.radius, 0, dc);
         dc.restore();
 
-        // Enemy Pikeman gets hit & wiped out cleanly
+        // Enemy Pikeman gets hit & wiped out cleanly (no strobing flash)
         const deathT = 0.56 + i * 0.08;
         const ex = enemyStartX - enemyAdvance + (i === 1 ? -10 : 0);
         if (t < deathT) {
-          const hitFlash = (t > 0.34 && t < 0.42) || t > deathT - 0.09 ? 1 : 0;
           dc.save();
           dc.translate(ex, ry);
           dc.rotate(Math.PI);
-          drawUnitSprite('melee', 'enemy', loseSpec.radius, hitFlash, dc);
+          drawUnitSprite('melee', 'enemy', loseSpec.radius, 0, dc);
           dc.restore();
         } else if (t < deathT + 0.25) {
           // Gold knockout burst
@@ -3100,11 +3099,10 @@
         const chargeFrac = Math.min(1, t / clashT);
         const ex = cavStartX - chargeFrac * (cavStartX - (px + 26));
         if (t < deathT) {
-          const hitFlash = t > clashT && ((Math.floor(t * 16) + i) % 2 === 0) ? 1 : 0;
           dc.save();
           dc.translate(ex, ry);
           dc.rotate(Math.PI);
-          drawUnitSprite('cavalry', 'enemy', loseSpec.radius, hitFlash, dc);
+          drawUnitSprite('cavalry', 'enemy', loseSpec.radius, 0, dc);
           dc.restore();
         } else if (t < deathT + 0.25) {
           const burst = (t - deathT) / 0.25;
@@ -3136,11 +3134,10 @@
         const deathT = 0.52 + i * 0.07;
         const ex = archerX + (i === 1 ? -8 : 0);
         if (t < deathT) {
-          const hitFlash = t > clashT - 0.02 ? 1 : 0;
           dc.save();
           dc.translate(ex, ry);
           dc.rotate(Math.PI);
-          drawUnitSprite('ranged', 'enemy', loseSpec.radius, hitFlash, dc);
+          drawUnitSprite('ranged', 'enemy', loseSpec.radius, 0, dc);
           dc.restore();
         } else if (t < deathT + 0.25) {
           const burst = (t - deathT) / 0.25;
@@ -3196,23 +3193,23 @@
       <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(-52 210 122)">weak to</text>
       <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(52 110 122)">weak to</text>
 
-      <!-- TOP-LEFT: Cavalry (3) — blue rider on sleek cream horse -->
+      <!-- TOP-LEFT: Cavalry (3) — blue rider on classic warm brown horse -->
       <g transform="translate(72, 54)">
         <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
         <g transform="rotate(-28) scale(1.15)">
-          <rect x="-14" y="-5.5" width="28" height="11" rx="5.5" fill="#e7d5b8" stroke="#0f172a" stroke-width="1.6"/>
-          <line x1="6" y1="0" x2="13" y2="0" stroke="#78350f" stroke-width="2.2" stroke-linecap="round"/>
+          <rect x="-14" y="-5.5" width="28" height="11" rx="5.5" fill="#8b5a2b" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="6" y1="0" x2="13" y2="0" stroke="#3b1f0b" stroke-width="2.2" stroke-linecap="round"/>
           <circle cx="-2" cy="0" r="5.2" fill="#2563eb" stroke="#0f172a" stroke-width="1.4"/>
           <circle cx="-2" cy="0" r="2.2" fill="#93c5fd"/>
         </g>
         <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
 
-      <!-- TOP-RIGHT: Pikemen (1) — blue soldier with long pike -->
+      <!-- TOP-RIGHT: Pikemen (1) — blue soldier with silver-grey pike -->
       <g transform="translate(248, 54)">
         <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
         <g transform="translate(-4, 2) rotate(-32) scale(1.2)">
-          <line x1="-5" y1="3.5" x2="16" y2="3.5" stroke="#b45309" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="-5" y1="3.5" x2="16" y2="3.5" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
           <polygon points="22,3.5 14.5,0.8 14.5,6.2" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>
           <circle r="7.5" fill="#2563eb" stroke="#0f172a" stroke-width="1.6"/>
           <circle r="3.4" fill="#93c5fd"/>
