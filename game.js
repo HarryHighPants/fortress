@@ -3251,20 +3251,14 @@
     requestAnimationFrame(loop);
   }
 
-  // Populate the large visual Counter Triangle SVG in both the Start and Pause screens (Archers at bottom-center, simple straight arrows)
-  function buildLargeTriangleSvg(markerId) {
+  // Populate the large visual Counter Triangle SVG in the Pause screen (Archers at bottom-center, clean "beats" labels)
+  function buildLargeTriangleSvg() {
     return `
     <svg viewBox="0 0 320 226" class="large-tri-svg" aria-label="Pikemen beat Cavalry, Cavalry beat Archers, Archers beat Pikemen">
-      <defs>
-        <marker id="${markerId}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#fbbf24"/>
-        </marker>
-      </defs>
-
-      <!-- Simple straight clockwise arrows: Pikemen (TL) -> Cavalry (TR) -> Archers (Bottom-Center) -> Pikemen -->
-      <line x1="112" y1="54" x2="206" y2="54" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
-      <line x1="226" y1="88" x2="184" y2="144" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
-      <line x1="136" y1="144" x2="94" y2="88" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+      <!-- Clean "beats" labels along each side of the triangle (no arrows) -->
+      <text x="160" y="55" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="13" font-weight="800">beats</text>
+      <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="13" font-weight="800" transform="rotate(-52 210 122)">beats</text>
+      <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="13" font-weight="800" transform="rotate(52 110 122)">beats</text>
 
       <!-- TOP-LEFT: Pikemen (1) -->
       <g transform="translate(72, 54)">

@@ -22,15 +22,10 @@
     <!-- Subtle In-Game Counter Triangle Reminder (Bottom-Left) -->
     <aside id="ingame-triangle" class="ingame-triangle hidden" aria-label="Unit Counter Triangle">
       <svg viewBox="0 0 180 156" class="mini-tri-svg" aria-hidden="true">
-        <defs>
-          <marker id="arr-mini" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(251, 191, 36, 0.88)"/>
-          </marker>
-        </defs>
-        <!-- Simple straight clockwise arrows: Pikemen (TL) -> Cavalry (TR) -> Archers (Bottom-Center) -> Pikemen -->
-        <line x1="65" y1="36" x2="115" y2="36" stroke="rgba(251, 191, 36, 0.78)" stroke-width="2.2" marker-end="url(#arr-mini)"/>
-        <line x1="128" y1="60" x2="104" y2="99" stroke="rgba(251, 191, 36, 0.78)" stroke-width="2.2" marker-end="url(#arr-mini)"/>
-        <line x1="76" y1="99" x2="52" y2="60" stroke="rgba(251, 191, 36, 0.78)" stroke-width="2.2" marker-end="url(#arr-mini)"/>
+        <!-- Clean "beats" labels along each side of the triangle (no arrows) -->
+        <text x="90" y="38" text-anchor="middle" dominant-baseline="middle" fill="rgba(251, 191, 36, 0.9)" font-size="10.5" font-weight="800">beats</text>
+        <text x="122" y="84" text-anchor="middle" dominant-baseline="middle" fill="rgba(251, 191, 36, 0.9)" font-size="10.5" font-weight="800" transform="rotate(-55 122 84)">beats</text>
+        <text x="58" y="84" text-anchor="middle" dominant-baseline="middle" fill="rgba(251, 191, 36, 0.9)" font-size="10.5" font-weight="800" transform="rotate(55 58 84)">beats</text>
 
         <!-- TOP-LEFT: Pikeman (1) -->
         <g transform="translate(38, 36)">
