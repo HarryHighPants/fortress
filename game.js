@@ -3032,6 +3032,7 @@
     units: [],
     arrows: [],
     sparks: [],
+    countersSpawned: false,
     settleTimer: 0,
     elapsed: 0,
   };
@@ -3041,30 +3042,23 @@
     demoSim.units = [];
     demoSim.arrows = [];
     demoSim.sparks = [];
+    demoSim.countersSpawned = false;
     demoSim.settleTimer = 0;
     demoSim.elapsed = 0;
 
     demoPills.forEach((p, i) => p.classList.toggle('active', i === demoSim.stepIdx));
 
+    // Spawn the 3 enemy troops first coming in from the LEFT
     const scene = DEMO_SCENES[demoSim.stepIdx];
     const rows = [28, 54, 80];
     rows.forEach((ry, i) => {
       demoSim.units.push(
         createUnit({
-          team: 'player',
-          type: scene.winner,
-          x: 78 + (i === 1 ? 12 : 0),
-          y: ry,
-          marchAngle: 0,
-        })
-      );
-      demoSim.units.push(
-        createUnit({
           team: 'enemy',
           type: scene.loser,
-          x: 362 - (i === 1 ? 12 : 0),
+          x: 24 + (i === 1 ? 12 : 0),
           y: ry,
-          marchAngle: Math.PI,
+          marchAngle: 0,
         })
       );
     });
@@ -3083,6 +3077,24 @@
 
     demoSim.elapsed += dt;
     const simDt = dt * 1.45; // Slightly brisk preview pace
+    const scene = DEMO_SCENES[demoSim.stepIdx];
+
+    // After enemies march in from the left for ~0.95s, bring the counter troops in from the RIGHT!
+    if (!demoSim.countersSpawned && demoSim.elapsed >= 0.95) {
+      demoSim.countersSpawned = true;
+      const rows = [28, 54, 80];
+      rows.forEach((ry, i) => {
+        demoSim.units.push(
+          createUnit({
+            team: 'player',
+            type: scene.winner,
+            x: 414 - (i === 1 ? 12 : 0),
+            y: ry,
+            marchAngle: Math.PI,
+          })
+        );
+      });
+    }
 
     // Step units using the exact same combat rules (speed, range, cooldown, 3.2× counter mult)
     for (const u of demoSim.units) {
@@ -3099,7 +3111,15 @@
           target = other;
         }
       }
-      if (!target) continue;
+
+      if (!target) {
+        // Before counter troops arrive, enemies march steadily rightward from the left edge
+        if (u.team === 'enemy' && !demoSim.countersSpawned) {
+          u.facing = 0;
+          u.x += u.speed * simDt;
+        }
+        continue;
+      }
 
       const dx = target.x - u.x;
       const dy = target.y - u.y;
@@ -3257,7 +3277,6 @@
       dc.restore();
     }
 
-    const scene = DEMO_SCENES[demoSim.stepIdx];
     dc.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
     dc.textAlign = 'center';
     dc.textBaseline = 'middle';
