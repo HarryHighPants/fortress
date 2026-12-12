@@ -2984,43 +2984,192 @@
   });
 
   // =========================================================================
-  // LIVE LOOPING MATCHUP DEMO (Start Screen Showcase)
+  // LIVE MINI-SANDBOX DEMO (Start Screen — runs actual unit combat rules!)
   // =========================================================================
   const DEMO_SCENES = [
     { winner: 'melee', loser: 'cavalry', label: 'Cavalry is weak to Pikemen [1]' },
     { winner: 'cavalry', loser: 'ranged', label: 'Archers are weak to Cavalry [3]' },
     { winner: 'ranged', loser: 'melee', label: 'Pikemen are weak to Archers [2]' },
   ];
-  const DEMO_SCENE_DURATION = 2.8;
-  let demoClock = 0;
-  let lastDemoStep = -1;
+
+  const demoSim = {
+    stepIdx: 0,
+    units: [],
+    arrows: [],
+    sparks: [],
+    settleTimer: 0,
+    elapsed: 0,
+  };
+
+  function startDemoScene(idx) {
+    demoSim.stepIdx = ((idx % DEMO_SCENES.length) + DEMO_SCENES.length) % DEMO_SCENES.length;
+    demoSim.units = [];
+    demoSim.arrows = [];
+    demoSim.sparks = [];
+    demoSim.settleTimer = 0;
+    demoSim.elapsed = 0;
+
+    demoPills.forEach((p, i) => p.classList.toggle('active', i === demoSim.stepIdx));
+
+    const scene = DEMO_SCENES[demoSim.stepIdx];
+    const rows = [28, 54, 80];
+    rows.forEach((ry, i) => {
+      demoSim.units.push(
+        createUnit({
+          team: 'player',
+          type: scene.winner,
+          x: 78 + (i === 1 ? 12 : 0),
+          y: ry,
+          marchAngle: 0,
+        })
+      );
+      demoSim.units.push(
+        createUnit({
+          team: 'enemy',
+          type: scene.loser,
+          x: 362 - (i === 1 ? 12 : 0),
+          y: ry,
+          marchAngle: Math.PI,
+        })
+      );
+    });
+  }
 
   demoPills.forEach((pill, idx) => {
     pill.style.cursor = 'pointer';
-    pill.addEventListener('click', () => {
-      demoClock = idx * DEMO_SCENE_DURATION;
-    });
+    pill.addEventListener('click', () => startDemoScene(idx));
   });
 
-  function renderStartDemo(dt) {
+  function stepAndRenderDemo(dt) {
     if (!demoCtx || state !== 'start') return;
-    demoClock += dt;
-    const totalCycle = DEMO_SCENES.length * DEMO_SCENE_DURATION;
-    const cycleT = demoClock % totalCycle;
-    const stepIdx = Math.floor(cycleT / DEMO_SCENE_DURATION);
-    const t = (cycleT % DEMO_SCENE_DURATION) / DEMO_SCENE_DURATION; // 0..1 within scene
-    const scene = DEMO_SCENES[stepIdx];
-
-    if (stepIdx !== lastDemoStep) {
-      lastDemoStep = stepIdx;
-      demoPills.forEach((p, idx) => p.classList.toggle('active', idx === stepIdx));
+    if (demoSim.units.length === 0 && demoSim.elapsed === 0) {
+      startDemoScene(0);
     }
 
+    demoSim.elapsed += dt;
+    const simDt = dt * 1.45; // Slightly brisk preview pace
+
+    // Step units using the exact same combat rules (speed, range, cooldown, 3.2× counter mult)
+    for (const u of demoSim.units) {
+      if (u.hp <= 0) continue;
+      if (u.attackTimer > 0) u.attackTimer = Math.max(0, u.attackTimer - simDt);
+
+      let target = null;
+      let bestD = Infinity;
+      for (const other of demoSim.units) {
+        if (other.hp <= 0 || other.team === u.team) continue;
+        const d = Math.hypot(other.x - u.x, other.y - u.y);
+        if (d < bestD) {
+          bestD = d;
+          target = other;
+        }
+      }
+      if (!target) continue;
+
+      const dx = target.x - u.x;
+      const dy = target.y - u.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      u.facing = Math.atan2(dy, dx);
+
+      const effectiveRange = u.range + target.radius + u.radius;
+      if (dist <= effectiveRange) {
+        if (u.attackTimer <= 0) {
+          u.attackTimer = u.attackCooldown;
+          if (u.type === 'ranged') {
+            demoSim.arrows.push({
+              x: u.x,
+              y: u.y,
+              vx: (dx / dist) * 245,
+              vy: (dy / dist) * 245,
+              team: u.team,
+              type: u.type,
+              damage: u.damage,
+              life: 1.0,
+            });
+          } else {
+            const mult = getDamageMultiplier(u.type, target.type, u.team);
+            target.hp -= u.damage * mult;
+            if (target.hp <= 0) {
+              for (let k = 0; k < 7; k++) {
+                const a = Math.random() * Math.PI * 2;
+                demoSim.sparks.push({
+                  x: target.x,
+                  y: target.y,
+                  vx: Math.cos(a) * (30 + Math.random() * 55),
+                  vy: Math.sin(a) * (30 + Math.random() * 55),
+                  life: 0.4,
+                  maxLife: 0.4,
+                  color: '#fde047',
+                });
+              }
+            }
+          }
+        }
+      } else {
+        u.x += (dx / dist) * u.speed * simDt;
+        u.y += (dy / dist) * u.speed * simDt;
+      }
+    }
+
+    // Step arrows
+    for (let i = demoSim.arrows.length - 1; i >= 0; i--) {
+      const p = demoSim.arrows[i];
+      p.x += p.vx * simDt;
+      p.y += p.vy * simDt;
+      p.life -= simDt;
+      let hit = false;
+      for (const u of demoSim.units) {
+        if (u.hp <= 0 || u.team === p.team) continue;
+        if (Math.hypot(u.x - p.x, u.y - p.y) <= u.radius + 5) {
+          const mult = getDamageMultiplier(p.type, u.type, p.team);
+          u.hp -= p.damage * mult;
+          if (u.hp <= 0) {
+            for (let k = 0; k < 7; k++) {
+              const a = Math.random() * Math.PI * 2;
+              demoSim.sparks.push({
+                x: u.x,
+                y: u.y,
+                vx: Math.cos(a) * (30 + Math.random() * 55),
+                vy: Math.sin(a) * (30 + Math.random() * 55),
+                life: 0.4,
+                maxLife: 0.4,
+                color: '#fde047',
+              });
+            }
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (hit || p.life <= 0) demoSim.arrows.splice(i, 1);
+    }
+
+    // Step death sparks
+    for (let i = demoSim.sparks.length - 1; i >= 0; i--) {
+      const s = demoSim.sparks[i];
+      s.x += s.vx * simDt;
+      s.y += s.vy * simDt;
+      s.life -= simDt;
+      if (s.life <= 0) demoSim.sparks.splice(i, 1);
+    }
+
+    demoSim.units = demoSim.units.filter((u) => u.hp > 0);
+
+    // Advance to next matchup shortly after all enemies fall (or after 6.5s max)
+    const enemiesLeft = demoSim.units.some((u) => u.team === 'enemy');
+    if (!enemiesLeft) {
+      demoSim.settleTimer += dt;
+      if (demoSim.settleTimer >= 0.9) {
+        startDemoScene(demoSim.stepIdx + 1);
+      }
+    } else if (demoSim.elapsed > 6.5) {
+      startDemoScene(demoSim.stepIdx + 1);
+    }
+
+    // Render mini-sandbox
     const w = demoCanvas.width;
     const h = demoCanvas.height;
     const dc = demoCtx;
-
-    // Meadow background
     const bg = dc.createLinearGradient(0, 0, w, h);
     bg.addColorStop(0, '#2a3e28');
     bg.addColorStop(0.5, '#334b30');
@@ -3028,135 +3177,56 @@
     dc.fillStyle = bg;
     dc.fillRect(0, 0, w, h);
 
-    // 3 winners on left, 3 losers on right
-    const rows = [34, 62, 90];
-    const winSpec = UNIT_TYPES[scene.winner];
-    const loseSpec = UNIT_TYPES[scene.loser];
+    for (const u of demoSim.units) {
+      dc.save();
+      dc.translate(u.x, u.y);
+      dc.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      dc.beginPath();
+      dc.ellipse(2, 3, u.radius, u.radius * 0.72, 0, 0, Math.PI * 2);
+      dc.fill();
+      dc.rotate(u.facing);
+      drawUnitSprite(u.type, u.team, u.radius, 0, dc);
+      dc.restore();
 
-    if (scene.winner === 'ranged') {
-      // Archers hold line on left & loose 2 glowing arrow volleys mowing down advancing Pikemen
-      const enemyStartX = 365;
-      const enemyAdvance = Math.min(1, t / 0.65) * 110;
-      const archerX = 88;
-
-      rows.forEach((ry, i) => {
-        // Player Archer
-        dc.save();
-        dc.translate(archerX + (i === 1 ? 10 : 0), ry);
-        drawUnitSprite('ranged', 'player', winSpec.radius, 0, dc);
-        dc.restore();
-
-        // Enemy Pikeman gets hit & wiped out cleanly (no strobing flash)
-        const deathT = 0.56 + i * 0.08;
-        const ex = enemyStartX - enemyAdvance + (i === 1 ? -10 : 0);
-        if (t < deathT) {
-          dc.save();
-          dc.translate(ex, ry);
-          dc.rotate(Math.PI);
-          drawUnitSprite('melee', 'enemy', loseSpec.radius, 0, dc);
-          dc.restore();
-        } else if (t < deathT + 0.25) {
-          // Gold knockout burst
-          const burst = (t - deathT) / 0.25;
-          for (let s = 0; s < 6; s++) {
-            const a = (s / 6) * Math.PI * 2 + i;
-            dc.fillStyle = `rgba(253, 224, 71, ${1 - burst})`;
-            dc.beginPath();
-            dc.arc(ex + Math.cos(a) * burst * 22, ry + Math.sin(a) * burst * 22, 2.5, 0, Math.PI * 2);
-            dc.fill();
-          }
-        }
-
-        // Flying volley arrows
-        [0.12, 0.36].forEach((launchT) => {
-          const flight = (t - launchT) / 0.24;
-          if (flight > 0 && flight < 1) {
-            const ax = archerX + 14 + (ex - (archerX + 14)) * flight;
-            dc.strokeStyle = '#fef08a';
-            dc.lineWidth = 2.2;
-            dc.beginPath();
-            dc.moveTo(ax - 9, ry);
-            dc.lineTo(ax + 5, ry);
-            dc.stroke();
-          }
-        });
-      });
-    } else if (scene.winner === 'melee') {
-      // Pikemen brace spears firmly while enemy Cavalry charge straight into them and get rolled!
-      const pikeX = 165;
-      const cavStartX = 375;
-      const clashT = 0.36;
-
-      rows.forEach((ry, i) => {
-        const px = pikeX + (i === 1 ? 10 : 0);
-        const poke = t > clashT && t < 0.72 ? Math.sin((t - clashT) * 32) * 4 : 0;
-        dc.save();
-        dc.translate(px + poke, ry);
-        drawUnitSprite('melee', 'player', winSpec.radius, 0, dc);
-        dc.restore();
-
-        const deathT = 0.54 + i * 0.08;
-        const chargeFrac = Math.min(1, t / clashT);
-        const ex = cavStartX - chargeFrac * (cavStartX - (px + 26));
-        if (t < deathT) {
-          dc.save();
-          dc.translate(ex, ry);
-          dc.rotate(Math.PI);
-          drawUnitSprite('cavalry', 'enemy', loseSpec.radius, 0, dc);
-          dc.restore();
-        } else if (t < deathT + 0.25) {
-          const burst = (t - deathT) / 0.25;
-          for (let s = 0; s < 6; s++) {
-            const a = (s / 6) * Math.PI * 2 + i;
-            dc.fillStyle = `rgba(253, 224, 71, ${1 - burst})`;
-            dc.beginPath();
-            dc.arc(ex + Math.cos(a) * burst * 24, ry + Math.sin(a) * burst * 24, 2.8, 0, Math.PI * 2);
-            dc.fill();
-          }
-        }
-      });
-    } else {
-      // Cavalry charge fast across the field and trample enemy Archers!
-      const cavStartX = 68;
-      const archerX = 325;
-      const clashT = 0.42;
-
-      rows.forEach((ry, i) => {
-        const chargeFrac = Math.min(1, t / clashT);
-        const rideThrough = t > clashT ? Math.min(48, (t - clashT) * 95) : 0;
-        const cx = cavStartX + chargeFrac * (archerX - 24 - cavStartX) + rideThrough + (i === 1 ? 10 : 0);
-        dc.save();
-        dc.translate(cx, ry);
-        drawUnitSprite('cavalry', 'player', winSpec.radius, 0, dc);
-        dc.restore();
-
-        // Enemy archer fires 1 weak arrow then gets trampled
-        const deathT = 0.52 + i * 0.07;
-        const ex = archerX + (i === 1 ? -8 : 0);
-        if (t < deathT) {
-          dc.save();
-          dc.translate(ex, ry);
-          dc.rotate(Math.PI);
-          drawUnitSprite('ranged', 'enemy', loseSpec.radius, 0, dc);
-          dc.restore();
-        } else if (t < deathT + 0.25) {
-          const burst = (t - deathT) / 0.25;
-          for (let s = 0; s < 6; s++) {
-            const a = (s / 6) * Math.PI * 2 + i;
-            dc.fillStyle = `rgba(253, 224, 71, ${1 - burst})`;
-            dc.beginPath();
-            dc.arc(ex + Math.cos(a) * burst * 24, ry + Math.sin(a) * burst * 24, 2.8, 0, Math.PI * 2);
-            dc.fill();
-          }
-        }
-      });
+      if (u.hp < u.maxHp) {
+        const bw = u.radius * 2.1;
+        dc.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        dc.fillRect(u.x - bw / 2, u.y - u.radius - 7, bw, 3);
+        dc.fillStyle = u.team === 'player' ? '#4ade80' : '#f87171';
+        dc.fillRect(u.x - bw / 2, u.y - u.radius - 7, bw * Math.max(0, u.hp / u.maxHp), 3);
+      }
     }
 
-    // Crisp caption badge at bottom-center of demo
+    dc.lineCap = 'round';
+    for (const p of demoSim.arrows) {
+      const a = Math.atan2(p.vy, p.vx);
+      dc.save();
+      dc.translate(p.x, p.y);
+      dc.rotate(a);
+      dc.strokeStyle = p.team === 'player' ? '#fef08a' : '#fdba74';
+      dc.lineWidth = 2;
+      dc.beginPath();
+      dc.moveTo(-6, 0);
+      dc.lineTo(5, 0);
+      dc.stroke();
+      dc.restore();
+    }
+
+    for (const s of demoSim.sparks) {
+      dc.save();
+      dc.globalAlpha = Math.max(0, s.life / s.maxLife);
+      dc.fillStyle = s.color;
+      dc.beginPath();
+      dc.arc(s.x, s.y, 2.4, 0, Math.PI * 2);
+      dc.fill();
+      dc.restore();
+    }
+
+    const scene = DEMO_SCENES[demoSim.stepIdx];
     dc.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
     dc.textAlign = 'center';
     dc.textBaseline = 'middle';
-    dc.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    dc.fillStyle = 'rgba(15, 23, 42, 0.74)';
     dc.fillRect(0, h - 22, w, 22);
     dc.fillStyle = '#fef08a';
     dc.fillText(scene.label, w / 2, h - 11);
@@ -3176,7 +3246,7 @@
     } else {
       time += dt;
       if (state === 'start') {
-        renderStartDemo(dt);
+        stepAndRenderDemo(dt);
       }
     }
 
