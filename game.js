@@ -2791,9 +2791,9 @@
 
       // Enemy actual unit sprite inside the warning badge (zero basic emojis!)
       ctx.save();
-      ctx.translate(0, -6);
+      ctx.translate(0, -4);
       ctx.rotate(-0.45);
-      const badgeScale = sp.type === 'cavalry' ? 0.56 : sp.type === 'melee' ? 0.6 : 0.7;
+      const badgeScale = sp.type === 'cavalry' ? 0.58 : sp.type === 'melee' ? 0.62 : 0.72;
       ctx.scale(badgeScale, badgeScale);
       drawUnitSprite(sp.type, 'enemy', spec.radius, 0);
       ctx.restore();
@@ -2818,14 +2818,9 @@
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillStyle = '#fef2f2';
-      ctx.fillText(`×${sp.count}`, 0, 8);
-
-      // Countdown seconds below count
-      ctx.fillStyle = '#fca5a5';
-      ctx.font = '800 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(`${Math.ceil(sp.timer)}s`, 0, 19);
+      ctx.fillText(`×${sp.count}`, 0, 12);
 
       // Wave 1 friendly counter helper pill with actual player counter unit sprite!
       if (wave === 1) {
@@ -3069,9 +3064,9 @@
   // LIVE LOOPING MATCHUP DEMO (Start Screen Showcase)
   // =========================================================================
   const DEMO_SCENES = [
-    { winner: 'melee', loser: 'cavalry', label: 'Pikemen crush Cavalry!' },
-    { winner: 'cavalry', loser: 'ranged', label: 'Cavalry trample Archers!' },
-    { winner: 'ranged', loser: 'melee', label: 'Archers mow down Pikemen!' },
+    { winner: 'melee', loser: 'cavalry', label: 'Cavalry is weak to Pikemen [1]' },
+    { winner: 'cavalry', loser: 'ranged', label: 'Archers are weak to Cavalry [3]' },
+    { winner: 'ranged', loser: 'melee', label: 'Pikemen are weak to Archers [2]' },
   ];
   const DEMO_SCENE_DURATION = 2.8;
   let demoClock = 0;
@@ -3269,29 +3264,17 @@
     requestAnimationFrame(loop);
   }
 
-  // Populate the large visual Counter Triangle SVG in the Pause screen (Archers at bottom-center, clean "beats" labels)
+  // Populate the large visual Counter Triangle SVG in the Pause screen (Archers at bottom-center, clockwise "weak to")
   function buildLargeTriangleSvg() {
     return `
-    <svg viewBox="0 0 320 226" class="large-tri-svg" aria-label="Pikemen beat Cavalry, Cavalry beat Archers, Archers beat Pikemen">
-      <!-- Clean "beats" labels along each side of the triangle (no arrows) -->
-      <text x="160" y="55" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="13" font-weight="800">beats</text>
-      <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="13" font-weight="800" transform="rotate(-52 210 122)">beats</text>
-      <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="13" font-weight="800" transform="rotate(52 110 122)">beats</text>
+    <svg viewBox="0 0 320 226" class="large-tri-svg" aria-label="Cavalry weak to Pikemen, Pikemen weak to Archers, Archers weak to Cavalry">
+      <!-- Clockwise "weak to": Cavalry (TL) -> Pikemen (TR) -> Archers (Bottom-Center) -> Cavalry -->
+      <text x="160" y="55" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800">weak to</text>
+      <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(-52 210 122)">weak to</text>
+      <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(52 110 122)">weak to</text>
 
-      <!-- TOP-LEFT: Pikemen (1) -->
+      <!-- TOP-LEFT: Cavalry (3) -->
       <g transform="translate(72, 54)">
-        <circle r="28" fill="rgba(59, 130, 246, 0.16)" stroke="#3b82f6" stroke-width="2"/>
-        <g transform="rotate(-35) scale(1.25)">
-          <line x1="-6" y1="4" x2="21" y2="4" stroke="#d6d3d1" stroke-width="2.2"/>
-          <polygon points="26,4 20,1.5 20,6.5" fill="#f8fafc"/>
-          <circle r="9" fill="#3b82f6" stroke="#0f172a" stroke-width="1.6"/>
-          <path d="M 3,-6.5 A 5.2,5.2 0 0,1 3,3 Z" fill="#bae6fd"/>
-        </g>
-        <text y="42" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">Pikemen [1]</text>
-      </g>
-
-      <!-- TOP-RIGHT: Cavalry (3) — high-contrast white warhorse + gold barding -->
-      <g transform="translate(248, 54)">
         <circle r="28" fill="rgba(234, 179, 8, 0.16)" stroke="#facc15" stroke-width="2"/>
         <g transform="rotate(-25) scale(1.15)">
           <path d="M -12,0 Q -17,-2.5 -19,1.8" fill="none" stroke="#cbd5e1" stroke-width="2.8" stroke-linecap="round"/>
@@ -3306,7 +3289,19 @@
         <text y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
 
-      <!-- BOTTOM-CENTER: Archers (2) — high-contrast green hood + bold golden bow -->
+      <!-- TOP-RIGHT: Pikemen (1) -->
+      <g transform="translate(248, 54)">
+        <circle r="28" fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="2"/>
+        <g transform="rotate(-35) scale(1.25)">
+          <line x1="-6" y1="4" x2="21" y2="4" stroke="#e2e8f0" stroke-width="2.4"/>
+          <polygon points="26,4 20,1.5 20,6.5" fill="#ffffff"/>
+          <circle r="9" fill="#38bdf8" stroke="#0f172a" stroke-width="1.6"/>
+          <path d="M 3,-6.5 A 5.2,5.2 0 0,1 3,3 Z" fill="#e0f2fe"/>
+        </g>
+        <text y="42" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">Pikemen [1]</text>
+      </g>
+
+      <!-- BOTTOM-CENTER: Archers (2) -->
       <g transform="translate(160, 168)">
         <circle r="28" fill="rgba(34, 197, 94, 0.16)" stroke="#22c55e" stroke-width="2"/>
         <g transform="rotate(-25) scale(1.3)">
