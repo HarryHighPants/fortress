@@ -2498,19 +2498,18 @@
     const c = targetCtx;
     const spec = UNIT_TYPES[type];
     const baseColor = team === 'player' ? spec.playerColor : spec.enemyColor;
-    const accent = team === 'player' ? spec.playerAccent : spec.enemyAccent;
     const fill = hitFlash > 0 ? '#ffffff' : baseColor;
 
     if (type === 'melee') {
-      // PIKEMAN: clean, unmistakable circle with a long sharp point
+      // PIKEMAN: pure minimal circle with a long sharp point
       const tipX = radius + 17;
       c.fillStyle = '#f8fafc';
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.4;
       c.beginPath();
       c.moveTo(tipX, 0);
-      c.lineTo(radius * 0.45, -3.8);
-      c.lineTo(radius * 0.45, 3.8);
+      c.lineTo(radius * 0.45, -3.5);
+      c.lineTo(radius * 0.45, 3.5);
       c.closePath();
       c.fill();
       c.stroke();
@@ -2522,16 +2521,8 @@
       c.arc(0, 0, radius, 0, Math.PI * 2);
       c.fill();
       c.stroke();
-
-      // Subtle inner highlight
-      c.fillStyle = accent;
-      c.globalAlpha = 0.45;
-      c.beginPath();
-      c.arc(-radius * 0.22, -radius * 0.22, radius * 0.38, 0, Math.PI * 2);
-      c.fill();
-      c.globalAlpha = 1;
     } else if (type === 'ranged') {
-      // ARCHER: crisp, unmistakable forward-pointing triangle
+      // ARCHER: pure minimal triangle
       c.fillStyle = fill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.8;
@@ -2543,33 +2534,13 @@
       c.closePath();
       c.fill();
       c.stroke();
-
-      // Subtle inner accent chevron
-      c.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
-      c.globalAlpha = 0.5;
-      c.beginPath();
-      c.moveTo(radius * 0.72, 0);
-      c.lineTo(-radius * 0.55, -radius * 0.52);
-      c.lineTo(-radius * 0.55, radius * 0.52);
-      c.closePath();
-      c.fill();
-      c.globalAlpha = 1;
     } else {
-      // CAVALRY: crisp, unmistakable elongated oval
+      // CAVALRY: pure minimal long oval
       c.fillStyle = fill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.8;
       c.beginPath();
       c.ellipse(0, 0, radius * 1.55, radius * 0.64, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-
-      // Clean center rider badge
-      c.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
-      c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.1;
-      c.beginPath();
-      c.arc(-radius * 0.1, 0, radius * 0.34, 0, Math.PI * 2);
       c.fill();
       c.stroke();
     }
@@ -3164,12 +3135,11 @@
       <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(-52 210 122)">weak to</text>
       <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(52 110 122)">weak to</text>
 
-      <!-- TOP-LEFT: Cavalry (3) — clean long oval -->
+      <!-- TOP-LEFT: Cavalry (3) — pure minimal long oval -->
       <g transform="translate(72, 54)">
         <circle r="28" fill="rgba(234, 179, 8, 0.16)" stroke="#facc15" stroke-width="2"/>
         <g transform="rotate(-28) scale(1.15)">
           <ellipse rx="15" ry="6.2" fill="#facc15" stroke="#0f172a" stroke-width="1.8"/>
-          <circle cx="-1" cy="0" r="3.4" fill="#fef9c3" stroke="#0f172a" stroke-width="1"/>
         </g>
         <text y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
