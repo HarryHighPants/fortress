@@ -809,7 +809,7 @@
       facing: marchAngle,
       marchAngle,
       age: 0,
-      guardDist: CASTLE_RADIUS + 52 + (Math.random() - 0.5) * 20,
+      guardDist: CASTLE_RADIUS + 115 + (Math.random() - 0.5) * 28,
       targetId: null,
       retargetTimer: 0,
       inAttackStance: false,
@@ -1201,6 +1201,8 @@
         const angleDiff = Math.abs(
           Math.atan2(Math.sin(enemySectorAngle - u.marchAngle), Math.cos(enemySectorAngle - u.marchAngle))
         );
+        // For the first 1.2s after spawning, march firmly outward unless an enemy is right in front
+        if (u.age < 1.2 && d > 85) return Infinity;
         if (isLanePhase) {
           // Stay committed to spawned direction unless an enemy is practically touching us
           if (angleDiff > 0.78 && d > 65) return Infinity;
