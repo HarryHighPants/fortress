@@ -14,7 +14,7 @@
       hp: 125,
       speed: 32,
       damage: 18,
-      range: 19,
+      range: 24,
       attackCooldown: 0.95,
       radius: 9,
       bounty: 3,
@@ -2500,13 +2500,13 @@
     const teamHighlight = hitFlash > 0 ? '#ffffff' : team === 'player' ? spec.playerAccent : spec.enemyAccent;
 
     if (type === 'melee') {
-      // PIKEMAN: Team-colored soldier circle + ONE iconic long silver-grey pike
-      const tipX = radius + 17;
+      // PIKEMAN: Team-colored soldier circle + ONE iconic extra-long silver-grey pike
+      const tipX = radius + 25;
       c.strokeStyle = '#cbd5e1';
       c.lineWidth = 2.6;
       c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(-radius * 0.65, radius * 0.42);
+      c.moveTo(-radius * 0.85, radius * 0.42);
       c.lineTo(tipX - 5, radius * 0.42);
       c.stroke();
 
