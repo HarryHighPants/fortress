@@ -2656,36 +2656,74 @@
       ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * urgency);
       ctx.stroke();
 
-      // Enemy type icon & squad count
-      ctx.font = '15px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(spec.icon, 0, -6);
+      // Enemy actual unit sprite inside the warning badge (zero basic emojis!)
+      ctx.save();
+      ctx.translate(0, -6);
+      ctx.rotate(-0.45);
+      const badgeScale = sp.type === 'cavalry' ? 0.56 : sp.type === 'melee' ? 0.6 : 0.7;
+      ctx.scale(badgeScale, badgeScale);
+      drawUnitSprite(sp.type, 'enemy', spec.radius, 0);
+      ctx.restore();
 
-      ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = '#fef2f2';
-      ctx.fillText(`×${sp.count}${sp.isBoss ? '👑' : ''}`, 0, 7);
-
-      // Countdown seconds pill below badge
-      ctx.fillStyle = '#fca5a5';
-      ctx.font = '800 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(`${Math.ceil(sp.timer)}s`, 0, 18);
-
-      // Wave 1 friendly counter helper pill (teaches what counter to play!)
-      if (wave === 1) {
-        const helperText = `Counter: [${spec.counteredByKey}] ${spec.counteredByIcon}`;
-        const pillY = wy > height - 90 ? -r - 16 : r + 14;
-        ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
-        const tw = ctx.measureText(helperText).width + 14;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
-        ctx.lineWidth = 1.3;
+      // Tiny drawn golden crown at top of badge if boss squad
+      if (sp.isBoss) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.roundRect(-tw / 2, pillY - 9, tw, 18, 9);
+        ctx.moveTo(-6, -r + 4);
+        ctx.lineTo(-5, -r - 2);
+        ctx.lineTo(-2, -r + 1);
+        ctx.lineTo(0, -r - 4);
+        ctx.lineTo(2, -r + 1);
+        ctx.lineTo(5, -r - 2);
+        ctx.lineTo(6, -r + 4);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = '#fef2f2';
+      ctx.fillText(`×${sp.count}`, 0, 8);
+
+      // Countdown seconds below count
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '800 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(`${Math.ceil(sp.timer)}s`, 0, 19);
+
+      // Wave 1 friendly counter helper pill with actual player counter unit sprite!
+      if (wave === 1) {
+        const counterType = spec.losesTo;
+        const counterSpec = UNIT_TYPES[counterType];
+        const helperLabel = `Counter [${spec.counteredByKey}]`;
+        const pillY = wy > height - 96 ? -r - 18 : r + 16;
+        ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+        const textW = ctx.measureText(helperLabel).width;
+        const spriteW = 24;
+        const tw = textW + spriteW + 16;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2, pillY - 11, tw, 22, 11);
+        ctx.fill();
+        ctx.stroke();
+
         ctx.fillStyle = '#fef08a';
-        ctx.fillText(helperText, 0, pillY + 0.5);
+        ctx.textAlign = 'left';
+        ctx.fillText(helperLabel, -tw / 2 + 8, pillY + 0.5);
+
+        ctx.save();
+        ctx.translate(tw / 2 - 14, pillY);
+        ctx.rotate(-0.45);
+        const cScale = counterType === 'cavalry' ? 0.48 : counterType === 'melee' ? 0.52 : 0.62;
+        ctx.scale(cScale, cScale);
+        drawUnitSprite(counterType, 'player', counterSpec.radius, 0);
+        ctx.restore();
       }
 
       ctx.restore();
