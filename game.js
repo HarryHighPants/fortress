@@ -808,7 +808,8 @@
       radius: spec.radius * (isBoss ? 1.48 : 1),
       facing: marchAngle,
       marchAngle,
-      guardDist: CASTLE_RADIUS + 46 + (Math.random() - 0.5) * 20,
+      age: 0,
+      guardDist: CASTLE_RADIUS + 52 + (Math.random() - 0.5) * 20,
       targetId: null,
       retargetTimer: 0,
       inAttackStance: false,
@@ -1171,16 +1172,20 @@
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
       if (u.attackTimer > 0) u.attackTimer = Math.max(0, u.attackTimer - dt);
       if (u.retargetTimer > 0) u.retargetTimer = Math.max(0, u.retargetTimer - dt);
+      u.age += dt;
 
-      const aggroRange = u.team === 'player' ? 245 : 175;
+      // Player troops commit to their spawned direction for the first 5s before looking globally
+      const isLanePhase = u.team === 'player' && u.age < 5.0;
+      const aggroRange = u.team === 'player' ? (isLanePhase ? 290 : Infinity) : 175;
+
       let currentTarget = u.targetId ? unitById.get(u.targetId) : null;
       if (currentTarget && (currentTarget.hp <= 0 || currentTarget.team === u.team)) {
         currentTarget = null;
         u.targetId = null;
       }
 
-      // Drop target if it moved well beyond sight range
-      if (currentTarget) {
+      // Drop target if it moved well beyond sight range (only when range is finite)
+      if (currentTarget && Number.isFinite(aggroRange)) {
         const curDist = Math.hypot(currentTarget.x - u.x, currentTarget.y - u.y);
         if (curDist > aggroRange + 75) {
           currentTarget = null;
@@ -1188,18 +1193,24 @@
         }
       }
 
-      // Acquire immediately if no target; only swap away from a live target once every 1.0s max
+      // Score candidate targets; during first 5s, restrict player troops to their spawned lane
       const scoreTarget = (other) => {
         const d = Math.hypot(other.x - u.x, other.y - u.y);
         if (u.team !== 'player') return d;
-        // Prioritize enemies in the castle-relative direction this troop was spawned in
         const enemySectorAngle = Math.atan2(other.y - centerY, other.x - centerX);
         const angleDiff = Math.abs(
           Math.atan2(Math.sin(enemySectorAngle - u.marchAngle), Math.cos(enemySectorAngle - u.marchAngle))
         );
-        return d + angleDiff * 135;
+        if (isLanePhase) {
+          // Stay committed to spawned direction unless an enemy is practically touching us
+          if (angleDiff > 0.78 && d > 65) return Infinity;
+          return d + angleDiff * 160;
+        }
+        // After 5s: look globally across the whole battlefield (slight preference for own lane)
+        return d + angleDiff * 35;
       };
 
+      // Acquire immediately if no target; only swap away from a live target once every 1.0s max
       if (!currentTarget || u.retargetTimer <= 0) {
         let bestTarget = currentTarget;
         let bestScore = currentTarget ? scoreTarget(currentTarget) - 24 : Infinity;
@@ -1235,7 +1246,6 @@
         const dx = currentTarget.x - u.x;
         const dy = currentTarget.y - u.y;
         const dist = Math.hypot(dx, dy) || 1;
-        u.facing = Math.atan2(dy, dx);
 
         const effectiveRange = u.range + currentTarget.radius + u.radius;
         // Hysteresis buffer prevents jittering at max range
@@ -1247,6 +1257,7 @@
         }
 
         if (u.inAttackStance) {
+          u.facing = Math.atan2(dy, dx);
           if (u.attackTimer <= 0) {
             u.attackTimer = u.attackCooldown;
             if (u.type === 'ranged') {
@@ -1256,8 +1267,31 @@
             }
           }
         } else {
-          desiredVx = (dx / dist) * u.speed;
-          desiredVy = (dy / dist) * u.speed;
+          // Steer cleanly around the central castle if it lies between this unit and its target
+          let moveAngle = Math.atan2(dy, dx);
+          const toCastleX = centerX - u.x;
+          const toCastleY = centerY - u.y;
+          const dirX = dx / dist;
+          const dirY = dy / dist;
+          const proj = toCastleX * dirX + toCastleY * dirY;
+          if (proj > 0 && proj < dist) {
+            const closestX = u.x + dirX * proj;
+            const closestY = u.y + dirY * proj;
+            const perpDist = Math.hypot(closestX - centerX, closestY - centerY);
+            const avoidRadius = CASTLE_RADIUS + u.radius + 14;
+            if (perpDist < avoidRadius) {
+              // Orbit around the shorter side of the castle wall
+              const myAngle = Math.atan2(u.y - centerY, u.x - centerX);
+              const targetAngle = Math.atan2(currentTarget.y - centerY, currentTarget.x - centerX);
+              const delta = Math.atan2(Math.sin(targetAngle - myAngle), Math.cos(targetAngle - myAngle));
+              const tangentSign = delta >= 0 ? 1 : -1;
+              moveAngle = myAngle + tangentSign * (Math.PI / 2);
+            }
+          }
+
+          desiredVx = Math.cos(moveAngle) * u.speed;
+          desiredVy = Math.sin(moveAngle) * u.speed;
+          u.facing = moveAngle;
         }
       } else if (u.team === 'enemy') {
         const dx = centerX - u.x;
