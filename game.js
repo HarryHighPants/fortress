@@ -2640,6 +2640,26 @@
       c.beginPath();
       c.arc(-radius * 0.18, 0, radius * 0.18, 0, Math.PI * 2);
       c.fill();
+
+      // Golden-yellow couched javelin / lance on the knight's right side
+      c.strokeStyle = '#facc15';
+      c.lineWidth = 2.4;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-radius * 0.35, radius * 0.36);
+      c.lineTo(radius * 1.48, radius * 0.2);
+      c.stroke();
+
+      c.fillStyle = '#fef08a';
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 0.85;
+      c.beginPath();
+      c.moveTo(radius * 1.82, radius * 0.17);
+      c.lineTo(radius * 1.32, radius * 0.04);
+      c.lineTo(radius * 1.35, radius * 0.34);
+      c.closePath();
+      c.fill();
+      c.stroke();
     }
   }
 
