@@ -550,7 +550,8 @@
   let centerX = width / 2;
   let centerY = height / 2;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const MIN_WORLD_SPAN = 760;
+  const MIN_WORLD_SPAN = 580;
+  const COMBAT_RING_RADIUS = 270;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
   let time = 0;
@@ -1335,8 +1336,10 @@
             }
           }
         } else {
-          desiredVx = (dx / dist) * u.speed;
-          desiredVy = (dy / dist) * u.speed;
+          // Enemies outside the core circular zone hustle in at 2× speed for consistent arrival across devices
+          const approachMult = dist > COMBAT_RING_RADIUS ? 2.0 : 1.0;
+          desiredVx = (dx / dist) * u.speed * approachMult;
+          desiredVy = (dy / dist) * u.speed * approachMult;
         }
       } else {
         // Player unit with no enemy in sight: walk to guard area near castle, then settle completely still
