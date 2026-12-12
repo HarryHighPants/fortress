@@ -60,9 +60,9 @@
       hp: 112,
       speed: 58,
       damage: 22,
-      range: 21,
+      range: 24,
       attackCooldown: 0.88,
-      radius: 11,
+      radius: 14.5,
       bounty: 4,
       beats: 'ranged',
       losesTo: 'melee',
@@ -2113,11 +2113,11 @@
       ctx.arc(0, 0, slot.r - 1.5, 0, Math.PI * 2);
       ctx.clip();
       ctx.globalAlpha = canAfford ? 1.0 : 0.38;
-      const offX = slot.type === 'melee' ? -3.5 : 0;
-      const offY = slot.type === 'melee' ? 2 : 0;
+      const offX = slot.type === 'melee' ? -3.5 : slot.type === 'cavalry' ? -1 : 0;
+      const offY = slot.type === 'melee' ? 2 : 0.5;
       ctx.translate(offX, offY);
       ctx.rotate(-0.52);
-      const spriteScale = slot.type === 'cavalry' ? 0.62 : slot.type === 'melee' ? 0.68 : 0.85;
+      const spriteScale = slot.type === 'cavalry' ? 0.5 : slot.type === 'melee' ? 0.68 : 0.85;
       ctx.scale(spriteScale, spriteScale);
       drawUnitSprite(slot.type, 'player', spec.radius, 0);
       ctx.restore();
@@ -2569,40 +2569,77 @@
       c.arc(-radius * 0.14, 0, radius * 0.36, 0, Math.PI * 2);
       c.fill();
     } else {
-      // CAVALRY: Classic warm brown warhorse (deep chestnut for enemy) + team-colored rider circle
+      // CAVALRY: Larger warhorse (noticeably bigger than infantry) with tail, ears, tapered head & team rider
       const horseBody = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#8b5a2b' : '#4a2c18';
+      const horseEar = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#6b4220' : '#321c0f';
       const horseMane = team === 'player' ? '#3b1f0b' : '#1c1008';
 
-      // Clean elongated horse capsule
+      // Flowing tail
+      c.strokeStyle = horseMane;
+      c.lineWidth = 3;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-radius * 1.05, 0);
+      c.quadraticCurveTo(-radius * 1.5, -radius * 0.22, -radius * 1.65, radius * 0.16);
+      c.stroke();
+
+      // Big rounded horse body
       c.fillStyle = horseBody;
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.8;
+      c.lineWidth = 1.9;
       c.beginPath();
-      c.roundRect(-radius * 1.4, -radius * 0.56, radius * 2.8, radius * 1.12, radius * 0.56);
+      c.roundRect(-radius * 1.15, -radius * 0.48, radius * 1.95, radius * 0.96, radius * 0.48);
       c.fill();
       c.stroke();
 
-      // Mane stripe at front nose so facing direction is unmistakable
-      c.strokeStyle = horseMane;
-      c.lineWidth = 2.4;
-      c.lineCap = 'round';
+      // Distinct horse head & snout extending forward
+      c.fillStyle = horseBody;
       c.beginPath();
-      c.moveTo(radius * 0.55, 0);
-      c.lineTo(radius * 1.28, 0);
+      c.ellipse(radius * 1.08, 0, radius * 0.46, radius * 0.28, 0, 0, Math.PI * 2);
+      c.fill();
       c.stroke();
 
-      // Team-colored rider seated in the center
+      // Pointed horse ears
+      c.fillStyle = horseEar;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(radius * 0.68, -radius * 0.28);
+      c.lineTo(radius * 0.94, -radius * 0.56);
+      c.lineTo(radius * 1.06, -radius * 0.22);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(radius * 0.68, radius * 0.28);
+      c.lineTo(radius * 0.94, radius * 0.56);
+      c.lineTo(radius * 1.06, radius * 0.22);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // Dark mane along neck
+      c.strokeStyle = horseMane;
+      c.lineWidth = 2.6;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(radius * 0.36, 0);
+      c.lineTo(radius * 0.92, 0);
+      c.stroke();
+
+      // Team-colored rider seated on saddle
       c.fillStyle = teamFill;
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.6;
+      c.lineWidth = 1.7;
       c.beginPath();
-      c.arc(-radius * 0.18, 0, radius * 0.52, 0, Math.PI * 2);
+      c.arc(-radius * 0.18, 0, radius * 0.42, 0, Math.PI * 2);
       c.fill();
       c.stroke();
 
       c.fillStyle = teamHighlight;
       c.beginPath();
-      c.arc(-radius * 0.18, 0, radius * 0.22, 0, Math.PI * 2);
+      c.arc(-radius * 0.18, 0, radius * 0.18, 0, Math.PI * 2);
       c.fill();
     }
   }
@@ -2716,7 +2753,7 @@
       ctx.save();
       ctx.translate(0, -4);
       ctx.rotate(-0.45);
-      const badgeScale = sp.type === 'cavalry' ? 0.58 : sp.type === 'melee' ? 0.62 : 0.72;
+      const badgeScale = sp.type === 'cavalry' ? 0.45 : sp.type === 'melee' ? 0.62 : 0.72;
       ctx.scale(badgeScale, badgeScale);
       drawUnitSprite(sp.type, 'enemy', spec.radius, 0);
       ctx.restore();
@@ -2771,7 +2808,7 @@
         ctx.save();
         ctx.translate(tw / 2 - 14, pillY);
         ctx.rotate(-0.45);
-        const cScale = counterType === 'cavalry' ? 0.48 : counterType === 'melee' ? 0.52 : 0.62;
+        const cScale = counterType === 'cavalry' ? 0.36 : counterType === 'melee' ? 0.52 : 0.62;
         ctx.scale(cScale, cScale);
         drawUnitSprite(counterType, 'player', counterSpec.radius, 0);
         ctx.restore();
@@ -3275,14 +3312,18 @@
         <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Pikemen [1]</text>
       </g>
 
-      <!-- TOP-RIGHT: Cavalry (3) -->
+      <!-- TOP-RIGHT: Cavalry (3) — bigger horse + ears + tail + blue rider -->
       <g transform="translate(248, 54)">
         <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
-        <g transform="rotate(-28) scale(1.15)">
-          <rect x="-14" y="-5.5" width="28" height="11" rx="5.5" fill="#8b5a2b" stroke="#0f172a" stroke-width="1.6"/>
-          <line x1="6" y1="0" x2="13" y2="0" stroke="#3b1f0b" stroke-width="2.2" stroke-linecap="round"/>
-          <circle cx="-2" cy="0" r="5.2" fill="#2563eb" stroke="#0f172a" stroke-width="1.4"/>
-          <circle cx="-2" cy="0" r="2.2" fill="#93c5fd"/>
+        <g transform="translate(-1, 1) rotate(-28) scale(1.05)">
+          <path d="M -14,0 Q -20,-3 -22,2" fill="none" stroke="#3b1f0b" stroke-width="2.6" stroke-linecap="round"/>
+          <rect x="-15" y="-6.5" width="26" height="13" rx="6.5" fill="#8b5a2b" stroke="#0f172a" stroke-width="1.7"/>
+          <ellipse cx="14.5" cy="0" rx="6.2" ry="3.8" fill="#8b5a2b" stroke="#0f172a" stroke-width="1.5"/>
+          <polygon points="9,-4 12.5,-7.5 14,-3" fill="#6b4220" stroke="#0f172a" stroke-width="0.9"/>
+          <polygon points="9,4 12.5,7.5 14,3" fill="#6b4220" stroke="#0f172a" stroke-width="0.9"/>
+          <line x1="5" y1="0" x2="12" y2="0" stroke="#3b1f0b" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="-2.5" cy="0" r="5.6" fill="#2563eb" stroke="#0f172a" stroke-width="1.5"/>
+          <circle cx="-2.5" cy="0" r="2.4" fill="#93c5fd"/>
         </g>
         <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
