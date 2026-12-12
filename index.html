@@ -87,10 +87,15 @@
         <div class="badge">10 WAVES • 360° CASTLE DEFENSE</div>
         <h1>Fortress</h1>
 
-        <!-- Visual Counter Triangle using actual canvas unit art -->
+        <!-- Live Looping Matchup Showcase using actual game sprites -->
         <div class="rps-hero">
-          <div class="rps-hero-title">UNIT COUNTER TRIANGLE</div>
-          <div class="tri-slot" data-triangle="large"></div>
+          <div class="rps-hero-title">UNIT COUNTERS</div>
+          <canvas id="demo-canvas" class="demo-canvas" width="440" height="118"></canvas>
+          <div class="demo-pills" id="demo-pills">
+            <span class="demo-pill active" data-step="0">Pikemen [1] ▶ Cavalry</span>
+            <span class="demo-pill" data-step="1">Cavalry [3] ▶ Archers</span>
+            <span class="demo-pill" data-step="2">Archers [2] ▶ Pikemen</span>
+          </div>
         </div>
 
         <div class="start-highlights">

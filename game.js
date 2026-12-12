@@ -541,6 +541,9 @@
   const btnPause = document.getElementById('btn-pause');
   const perkBarEl = document.getElementById('perk-bar');
   const ingameTriangle = document.getElementById('ingame-triangle');
+  const demoCanvas = document.getElementById('demo-canvas');
+  const demoCtx = demoCanvas ? demoCanvas.getContext('2d') : null;
+  const demoPills = Array.from(document.querySelectorAll('.demo-pill'));
   const overlay = document.getElementById('overlay');
   const startCard = document.getElementById('start-card');
   const gameoverCard = document.getElementById('gameover-card');
@@ -2485,7 +2488,8 @@
     ctx.restore();
   }
 
-  function drawUnitSprite(type, team, radius, hitFlash) {
+  function drawUnitSprite(type, team, radius, hitFlash, targetCtx = ctx) {
+    const c = targetCtx;
     const spec = UNIT_TYPES[type];
     const baseColor = team === 'player' ? spec.playerColor : spec.enemyColor;
     const accent = team === 'player' ? spec.playerAccent : spec.enemyAccent;
@@ -2494,186 +2498,171 @@
     if (type === 'melee') {
       // Pikeman: long spear shaft + gleaming spearhead tip
       const spearTip = radius + 17;
-      ctx.strokeStyle = '#d6d3d1';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-6, 4);
-      ctx.lineTo(spearTip - 4, 4);
-      ctx.stroke();
+      c.strokeStyle = '#d6d3d1';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(-6, 4);
+      c.lineTo(spearTip - 4, 4);
+      c.stroke();
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(spearTip + 2, 4);
-      ctx.lineTo(spearTip - 5, 1.5);
-      ctx.lineTo(spearTip - 5, 6.5);
-      ctx.closePath();
-      ctx.fill();
+      c.fillStyle = '#f8fafc';
+      c.beginPath();
+      c.moveTo(spearTip + 2, 4);
+      c.lineTo(spearTip - 5, 1.5);
+      c.lineTo(spearTip - 5, 6.5);
+      c.closePath();
+      c.fill();
 
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = fill;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
       // Helmet highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.beginPath();
-      ctx.arc(-2, -2, radius * 0.36, 0, Math.PI * 2);
-      ctx.fill();
+      c.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      c.beginPath();
+      c.arc(-2, -2, radius * 0.36, 0, Math.PI * 2);
+      c.fill();
 
       // Kite shield on front-left
-      ctx.fillStyle = accent;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(radius * 0.55, -2, radius * 0.55, -Math.PI * 0.65, Math.PI * 0.65);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = accent;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(radius * 0.55, -2, radius * 0.55, -Math.PI * 0.65, Math.PI * 0.65);
+      c.fill();
+      c.stroke();
     } else if (type === 'ranged') {
       // Archer: leather quiver + feathered arrows on back, cloaked shoulders, hood, recurve bow + bowstring + nocked arrow
-      // Quiver on back
-      ctx.fillStyle = '#78350f';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1;
-      ctx.fillRect(-radius * 1.15, -radius * 0.72, radius * 0.55, radius * 0.95);
-      ctx.strokeRect(-radius * 1.15, -radius * 0.72, radius * 0.55, radius * 0.95);
+      c.fillStyle = '#78350f';
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1;
+      c.fillRect(-radius * 1.15, -radius * 0.72, radius * 0.55, radius * 0.95);
+      c.strokeRect(-radius * 1.15, -radius * 0.72, radius * 0.55, radius * 0.95);
 
-      // Tiny arrow fletchings peeking out of quiver
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-radius * 0.98, -radius * 0.72);
-      ctx.lineTo(-radius * 1.18, -radius * 1.08);
-      ctx.moveTo(-radius * 0.76, -radius * 0.72);
-      ctx.lineTo(-radius * 0.85, -radius * 1.1);
-      ctx.stroke();
+      c.strokeStyle = '#fef08a';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(-radius * 0.98, -radius * 0.72);
+      c.lineTo(-radius * 1.18, -radius * 1.08);
+      c.moveTo(-radius * 0.76, -radius * 0.72);
+      c.lineTo(-radius * 0.85, -radius * 1.1);
+      c.stroke();
 
-      // Cloaked shoulders
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(-radius * 0.12, 0, radius * 0.72, radius * 0.96, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = fill;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(-radius * 0.12, 0, radius * 0.72, radius * 0.96, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-      // Pointed ranger hood
-      ctx.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
-      ctx.beginPath();
-      ctx.arc(radius * 0.08, 0, radius * 0.54, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
+      c.beginPath();
+      c.arc(radius * 0.08, 0, radius * 0.54, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-      // Bowstring
-      ctx.strokeStyle = 'rgba(241, 245, 249, 0.8)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.8, -radius * 0.96);
-      ctx.lineTo(radius * 0.8, radius * 0.96);
-      ctx.stroke();
+      c.strokeStyle = 'rgba(241, 245, 249, 0.8)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(radius * 0.8, -radius * 0.96);
+      c.lineTo(radius * 0.8, radius * 0.96);
+      c.stroke();
 
-      // Curved wooden recurve bow
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.8, -radius * 0.96);
-      ctx.quadraticCurveTo(radius * 1.48, 0, radius * 0.8, radius * 0.96);
-      ctx.stroke();
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(radius * 0.8, -radius * 0.96);
+      c.quadraticCurveTo(radius * 1.48, 0, radius * 0.8, radius * 0.96);
+      c.stroke();
 
-      // Nocked arrow pointing forward
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.35, 0);
-      ctx.lineTo(radius * 1.6, 0);
-      ctx.stroke();
+      c.strokeStyle = '#fef08a';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(radius * 0.35, 0);
+      c.lineTo(radius * 1.6, 0);
+      c.stroke();
     } else {
       // Cavalry: flowing tail, chestnut/warhorse body, tapered head + ears + mane, team barding, armored knight + lance
       const horseCoat = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#92400e' : '#451a03';
       const maneColor = team === 'player' ? '#451a03' : '#1c1917';
 
-      // Flowing tail behind hindquarters
-      ctx.strokeStyle = maneColor;
-      ctx.lineWidth = 2.8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-radius * 1.1, 0);
-      ctx.quadraticCurveTo(-radius * 1.55, -2.5, -radius * 1.75, 1.8);
-      ctx.stroke();
+      c.strokeStyle = maneColor;
+      c.lineWidth = 2.8;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-radius * 1.1, 0);
+      c.quadraticCurveTo(-radius * 1.55, -2.5, -radius * 1.75, 1.8);
+      c.stroke();
 
-      // Horse body
-      ctx.fillStyle = horseCoat;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(-radius * 0.05, 0, radius * 1.18, radius * 0.68, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = horseCoat;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(-radius * 0.05, 0, radius * 1.18, radius * 0.68, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-      // Horse head & snout extending forward
-      ctx.fillStyle = horseCoat;
-      ctx.beginPath();
-      ctx.ellipse(radius * 1.1, 0, radius * 0.52, radius * 0.34, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = horseCoat;
+      c.beginPath();
+      c.ellipse(radius * 1.1, 0, radius * 0.52, radius * 0.34, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-      // Two pointed horse ears
-      ctx.fillStyle = maneColor;
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.72, -radius * 0.28);
-      ctx.lineTo(radius * 0.95, -radius * 0.56);
-      ctx.lineTo(radius * 1.05, -radius * 0.22);
-      ctx.closePath();
-      ctx.fill();
+      c.fillStyle = maneColor;
+      c.beginPath();
+      c.moveTo(radius * 0.72, -radius * 0.28);
+      c.lineTo(radius * 0.95, -radius * 0.56);
+      c.lineTo(radius * 1.05, -radius * 0.22);
+      c.closePath();
+      c.fill();
 
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.72, radius * 0.28);
-      ctx.lineTo(radius * 0.95, radius * 0.56);
-      ctx.lineTo(radius * 1.05, radius * 0.22);
-      ctx.closePath();
-      ctx.fill();
+      c.beginPath();
+      c.moveTo(radius * 0.72, radius * 0.28);
+      c.lineTo(radius * 0.95, radius * 0.56);
+      c.lineTo(radius * 1.05, radius * 0.22);
+      c.closePath();
+      c.fill();
 
-      // Mane stripe along neck
-      ctx.strokeStyle = maneColor;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.45, 0);
-      ctx.lineTo(radius * 0.95, 0);
-      ctx.stroke();
+      c.strokeStyle = maneColor;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(radius * 0.45, 0);
+      c.lineTo(radius * 0.95, 0);
+      c.stroke();
 
-      // Team saddle blanket / barding
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(-radius * 0.12, 0, radius * 0.66, radius * 0.66, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = fill;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.ellipse(-radius * 0.12, 0, radius * 0.66, radius * 0.66, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-      // Knight rider helmet + plume
-      ctx.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
-      ctx.beginPath();
-      ctx.arc(-radius * 0.12, 0, radius * 0.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      c.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
+      c.beginPath();
+      c.arc(-radius * 0.12, 0, radius * 0.4, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-      // Couched steel lance + tiny team pennant
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 2.3;
-      ctx.beginPath();
-      ctx.moveTo(-radius * 0.1, radius * 0.42);
-      ctx.lineTo(radius * 1.85, radius * 0.22);
-      ctx.stroke();
+      c.strokeStyle = '#f8fafc';
+      c.lineWidth = 2.3;
+      c.beginPath();
+      c.moveTo(-radius * 0.1, radius * 0.42);
+      c.lineTo(radius * 1.85, radius * 0.22);
+      c.stroke();
 
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.moveTo(radius * 1.45, radius * 0.26);
-      ctx.lineTo(radius * 1.12, radius * 0.58);
-      ctx.lineTo(radius * 1.18, radius * 0.28);
-      ctx.closePath();
-      ctx.fill();
+      c.fillStyle = fill;
+      c.beginPath();
+      c.moveTo(radius * 1.45, radius * 0.26);
+      c.lineTo(radius * 1.12, radius * 0.58);
+      c.lineTo(radius * 1.18, radius * 0.28);
+      c.closePath();
+      c.fill();
     }
   }
 
@@ -3059,6 +3048,188 @@
   });
 
   // =========================================================================
+  // LIVE LOOPING MATCHUP DEMO (Start Screen Showcase)
+  // =========================================================================
+  const DEMO_SCENES = [
+    { winner: 'melee', loser: 'cavalry', label: 'Pikemen crush Cavalry!' },
+    { winner: 'cavalry', loser: 'ranged', label: 'Cavalry trample Archers!' },
+    { winner: 'ranged', loser: 'melee', label: 'Archers mow down Pikemen!' },
+  ];
+  const DEMO_SCENE_DURATION = 2.8;
+  let demoClock = 0;
+  let lastDemoStep = -1;
+
+  demoPills.forEach((pill, idx) => {
+    pill.style.cursor = 'pointer';
+    pill.addEventListener('click', () => {
+      demoClock = idx * DEMO_SCENE_DURATION;
+    });
+  });
+
+  function renderStartDemo(dt) {
+    if (!demoCtx || state !== 'start') return;
+    demoClock += dt;
+    const totalCycle = DEMO_SCENES.length * DEMO_SCENE_DURATION;
+    const cycleT = demoClock % totalCycle;
+    const stepIdx = Math.floor(cycleT / DEMO_SCENE_DURATION);
+    const t = (cycleT % DEMO_SCENE_DURATION) / DEMO_SCENE_DURATION; // 0..1 within scene
+    const scene = DEMO_SCENES[stepIdx];
+
+    if (stepIdx !== lastDemoStep) {
+      lastDemoStep = stepIdx;
+      demoPills.forEach((p, idx) => p.classList.toggle('active', idx === stepIdx));
+    }
+
+    const w = demoCanvas.width;
+    const h = demoCanvas.height;
+    const dc = demoCtx;
+
+    // Meadow background
+    const bg = dc.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#2a3e28');
+    bg.addColorStop(0.5, '#334b30');
+    bg.addColorStop(1, '#243522');
+    dc.fillStyle = bg;
+    dc.fillRect(0, 0, w, h);
+
+    // 3 winners on left, 3 losers on right
+    const rows = [34, 62, 90];
+    const winSpec = UNIT_TYPES[scene.winner];
+    const loseSpec = UNIT_TYPES[scene.loser];
+
+    if (scene.winner === 'ranged') {
+      // Archers hold line on left & loose 2 glowing arrow volleys mowing down advancing Pikemen
+      const enemyStartX = 365;
+      const enemyAdvance = Math.min(1, t / 0.65) * 110;
+      const archerX = 88;
+
+      rows.forEach((ry, i) => {
+        // Player Archer
+        dc.save();
+        dc.translate(archerX + (i === 1 ? 10 : 0), ry);
+        drawUnitSprite('ranged', 'player', winSpec.radius, 0, dc);
+        dc.restore();
+
+        // Enemy Pikeman gets hit & wiped out cleanly
+        const deathT = 0.56 + i * 0.08;
+        const ex = enemyStartX - enemyAdvance + (i === 1 ? -10 : 0);
+        if (t < deathT) {
+          const hitFlash = (t > 0.34 && t < 0.42) || t > deathT - 0.09 ? 1 : 0;
+          dc.save();
+          dc.translate(ex, ry);
+          dc.rotate(Math.PI);
+          drawUnitSprite('melee', 'enemy', loseSpec.radius, hitFlash, dc);
+          dc.restore();
+        } else if (t < deathT + 0.25) {
+          // Gold knockout burst
+          const burst = (t - deathT) / 0.25;
+          for (let s = 0; s < 6; s++) {
+            const a = (s / 6) * Math.PI * 2 + i;
+            dc.fillStyle = `rgba(253, 224, 71, ${1 - burst})`;
+            dc.beginPath();
+            dc.arc(ex + Math.cos(a) * burst * 22, ry + Math.sin(a) * burst * 22, 2.5, 0, Math.PI * 2);
+            dc.fill();
+          }
+        }
+
+        // Flying volley arrows
+        [0.12, 0.36].forEach((launchT) => {
+          const flight = (t - launchT) / 0.24;
+          if (flight > 0 && flight < 1) {
+            const ax = archerX + 14 + (ex - (archerX + 14)) * flight;
+            dc.strokeStyle = '#fef08a';
+            dc.lineWidth = 2.2;
+            dc.beginPath();
+            dc.moveTo(ax - 9, ry);
+            dc.lineTo(ax + 5, ry);
+            dc.stroke();
+          }
+        });
+      });
+    } else if (scene.winner === 'melee') {
+      // Pikemen brace spears firmly while enemy Cavalry charge straight into them and get rolled!
+      const pikeX = 165;
+      const cavStartX = 375;
+      const clashT = 0.36;
+
+      rows.forEach((ry, i) => {
+        const px = pikeX + (i === 1 ? 10 : 0);
+        const poke = t > clashT && t < 0.72 ? Math.sin((t - clashT) * 32) * 4 : 0;
+        dc.save();
+        dc.translate(px + poke, ry);
+        drawUnitSprite('melee', 'player', winSpec.radius, 0, dc);
+        dc.restore();
+
+        const deathT = 0.54 + i * 0.08;
+        const chargeFrac = Math.min(1, t / clashT);
+        const ex = cavStartX - chargeFrac * (cavStartX - (px + 26));
+        if (t < deathT) {
+          const hitFlash = t > clashT && ((Math.floor(t * 16) + i) % 2 === 0) ? 1 : 0;
+          dc.save();
+          dc.translate(ex, ry);
+          dc.rotate(Math.PI);
+          drawUnitSprite('cavalry', 'enemy', loseSpec.radius, hitFlash, dc);
+          dc.restore();
+        } else if (t < deathT + 0.25) {
+          const burst = (t - deathT) / 0.25;
+          for (let s = 0; s < 6; s++) {
+            const a = (s / 6) * Math.PI * 2 + i;
+            dc.fillStyle = `rgba(253, 224, 71, ${1 - burst})`;
+            dc.beginPath();
+            dc.arc(ex + Math.cos(a) * burst * 24, ry + Math.sin(a) * burst * 24, 2.8, 0, Math.PI * 2);
+            dc.fill();
+          }
+        }
+      });
+    } else {
+      // Cavalry charge fast across the field and trample enemy Archers!
+      const cavStartX = 68;
+      const archerX = 325;
+      const clashT = 0.42;
+
+      rows.forEach((ry, i) => {
+        const chargeFrac = Math.min(1, t / clashT);
+        const rideThrough = t > clashT ? Math.min(48, (t - clashT) * 95) : 0;
+        const cx = cavStartX + chargeFrac * (archerX - 24 - cavStartX) + rideThrough + (i === 1 ? 10 : 0);
+        dc.save();
+        dc.translate(cx, ry);
+        drawUnitSprite('cavalry', 'player', winSpec.radius, 0, dc);
+        dc.restore();
+
+        // Enemy archer fires 1 weak arrow then gets trampled
+        const deathT = 0.52 + i * 0.07;
+        const ex = archerX + (i === 1 ? -8 : 0);
+        if (t < deathT) {
+          const hitFlash = t > clashT - 0.02 ? 1 : 0;
+          dc.save();
+          dc.translate(ex, ry);
+          dc.rotate(Math.PI);
+          drawUnitSprite('ranged', 'enemy', loseSpec.radius, hitFlash, dc);
+          dc.restore();
+        } else if (t < deathT + 0.25) {
+          const burst = (t - deathT) / 0.25;
+          for (let s = 0; s < 6; s++) {
+            const a = (s / 6) * Math.PI * 2 + i;
+            dc.fillStyle = `rgba(253, 224, 71, ${1 - burst})`;
+            dc.beginPath();
+            dc.arc(ex + Math.cos(a) * burst * 24, ry + Math.sin(a) * burst * 24, 2.8, 0, Math.PI * 2);
+            dc.fill();
+          }
+        }
+      });
+    }
+
+    // Crisp caption badge at bottom-center of demo
+    dc.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
+    dc.textAlign = 'center';
+    dc.textBaseline = 'middle';
+    dc.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    dc.fillRect(0, h - 22, w, 22);
+    dc.fillStyle = '#fef08a';
+    dc.fillText(scene.label, w / 2, h - 11);
+  }
+
+  // =========================================================================
   // MAIN ANIMATION LOOP
   // =========================================================================
   let lastTime = performance.now();
@@ -3071,6 +3242,9 @@
       update(dt);
     } else {
       time += dt;
+      if (state === 'start') {
+        renderStartDemo(dt);
+      }
     }
 
     render();
