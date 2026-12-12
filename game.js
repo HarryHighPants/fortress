@@ -582,7 +582,7 @@
       attackCooldownMult: 1,
       passiveGoldBonus: 0,
       bountyMult: 1,
-      refundRate: 0.4,
+      refundRate: 0.32,
     };
   }
 
