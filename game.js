@@ -2534,15 +2534,15 @@
       c.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
       c.fill();
     } else if (type === 'ranged') {
-      // ARCHER: Sleek team-colored chevron body + ONE iconic bold curved golden-wood bow
-      c.strokeStyle = 'rgba(241, 245, 249, 0.85)';
+      // ARCHER: Sleek team-colored chevron body + ONE iconic bold curved white bow
+      c.strokeStyle = 'rgba(203, 213, 225, 0.85)';
       c.lineWidth = 1.1;
       c.beginPath();
       c.moveTo(radius * 0.65, -radius * 1.18);
       c.lineTo(radius * 0.65, radius * 1.18);
       c.stroke();
 
-      c.strokeStyle = '#f59e0b';
+      c.strokeStyle = '#f8fafc';
       c.lineWidth = 3;
       c.lineCap = 'round';
       c.beginPath();
@@ -2663,16 +2663,16 @@
       c.save();
       c.translate(radius * 0.05, radius * 0.36);
       c.rotate(0.45);
-      // Blade
+      // Compact blade
       c.fillStyle = '#f8fafc';
       c.strokeStyle = '#0f172a';
       c.lineWidth = 0.9;
       c.beginPath();
-      c.moveTo(0, -1.6);
-      c.lineTo(radius * 0.72, -1.2);
-      c.lineTo(radius * 0.92, 0);
-      c.lineTo(radius * 0.72, 1.2);
-      c.lineTo(0, 1.6);
+      c.moveTo(0, -1.5);
+      c.lineTo(radius * 0.42, -1.1);
+      c.lineTo(radius * 0.58, 0);
+      c.lineTo(radius * 0.42, 1.1);
+      c.lineTo(0, 1.5);
       c.closePath();
       c.fill();
       c.stroke();
