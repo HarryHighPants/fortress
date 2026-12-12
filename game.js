@@ -551,7 +551,7 @@
   let centerY = height / 2;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   const MIN_WORLD_SPAN = 580;
-  const COMBAT_RING_RADIUS = 270;
+  let combatRingRadius = 270;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
   let time = 0;
@@ -653,6 +653,8 @@
     height = cssH / viewScale;
     centerX = width / 2;
     centerY = height / 2;
+    // Largest grass circle that fits comfortably inside the viewport without overflowing
+    combatRingRadius = Math.max(CASTLE_RADIUS + 80, Math.min(width, height) / 2 - 22);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(cssW * dpr);
     canvas.height = Math.floor(cssH * dpr);
@@ -1336,8 +1338,11 @@
             }
           }
         } else {
-          // Enemies outside the core circular zone hustle in at 2× speed for consistent arrival across devices
-          const approachMult = dist > COMBAT_RING_RADIUS ? 2.0 : 1.0;
+          // 1x at the edge of the grass circle, scaling linearly to 2x at 2× diameter away
+          const diameter = combatRingRadius * 2;
+          const approachMult = dist > combatRingRadius
+            ? 1 + (dist - combatRingRadius) / (2 * diameter)
+            : 1.0;
           desiredVx = (dx / dist) * u.speed * approachMult;
           desiredVy = (dy / dist) * u.speed * approachMult;
         }
@@ -1625,14 +1630,14 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle organic meadow clearing around the castle (marks COMBAT_RING_RADIUS naturally)
+    // Subtle organic meadow clearing around the castle (largest circle fitting viewport)
     ctx.save();
     ctx.beginPath();
     const steps = 64;
     for (let i = 0; i <= steps; i++) {
       const a = (i / steps) * Math.PI * 2;
       const wobble = Math.sin(a * 7 + 0.6) * 5 + Math.cos(a * 11 - 0.4) * 3.5;
-      const r = COMBAT_RING_RADIUS + wobble;
+      const r = combatRingRadius + wobble;
       const px = centerX + Math.cos(a) * r;
       const py = centerY + Math.sin(a) * r;
       if (i === 0) ctx.moveTo(px, py);
@@ -1649,10 +1654,10 @@
     ctx.strokeStyle = 'rgba(134, 197, 108, 0.22)';
     ctx.lineWidth = 1.4;
     ctx.lineCap = 'round';
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + Math.sin(i * 4.7) * 0.06;
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2 + Math.sin(i * 4.7) * 0.06;
       const wobble = Math.sin(a * 7 + 0.6) * 5 + Math.cos(a * 11 - 0.4) * 3.5;
-      const r = COMBAT_RING_RADIUS + wobble + (i % 3 - 1) * 3;
+      const r = combatRingRadius + wobble + (i % 3 - 1) * 3;
       const tx = centerX + Math.cos(a) * r;
       const ty = centerY + Math.sin(a) * r;
       ctx.beginPath();
