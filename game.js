@@ -544,11 +544,13 @@
   // =========================================================================
   // GAME STATE
   // =========================================================================
+  let viewScale = 1;
   let width = window.innerWidth;
   let height = window.innerHeight;
   let centerX = width / 2;
   let centerY = height / 2;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const MIN_WORLD_SPAN = 760;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
   let time = 0;
@@ -642,14 +644,18 @@
   }
 
   function resize() {
-    width = window.innerWidth;
-    height = window.innerHeight;
+    const cssW = window.innerWidth;
+    const cssH = window.innerHeight;
+    // Automatically zoom out on narrow/mobile screens so enemies always spawn at a fair distance
+    viewScale = Math.min(1, cssW / MIN_WORLD_SPAN, cssH / MIN_WORLD_SPAN);
+    width = cssW / viewScale;
+    height = cssH / viewScale;
     centerX = width / 2;
     centerY = height / 2;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.width = Math.floor(cssW * dpr);
+    canvas.height = Math.floor(cssH * dpr);
+    ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
     buildScenery();
   }
 
@@ -2503,10 +2509,41 @@
   // =========================================================================
   // INPUT HANDLERS
   // =========================================================================
-  canvas.addEventListener('mousemove', (e) => {
+  function screenToWorld(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    mouse.x = e.clientX - rect.left;
-    mouse.y = e.clientY - rect.top;
+    return {
+      x: (clientX - rect.left) / viewScale,
+      y: (clientY - rect.top) / viewScale,
+    };
+  }
+
+  function handleFieldPress(clientX, clientY) {
+    if (state !== 'playing') return;
+    const { x: cx, y: cy } = screenToWorld(clientX, clientY);
+    mouse.x = cx;
+    mouse.y = cy;
+    mouse.inside = true;
+
+    // Check if tapping/clicking one of the 3 unit slots inside the keep (generous hit area on mobile)
+    const hitPad = viewScale < 0.85 ? 8 : 3;
+    for (const slot of KEEP_SLOTS) {
+      const sx = centerX + slot.ox;
+      const sy = centerY + slot.oy;
+      if (Math.hypot(cx - sx, cy - sy) <= slot.r + hitPad) {
+        selectUnit(slot.type);
+        return;
+      }
+    }
+
+    // Clicking inside castle wall without hitting a slot does nothing; outside trains a troop
+    if (Math.hypot(cx - centerX, cy - centerY) <= CASTLE_RADIUS) return;
+    queueTroopsAt(cx, cy);
+  }
+
+  canvas.addEventListener('mousemove', (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    mouse.x = pos.x;
+    mouse.y = pos.y;
     mouse.inside = true;
   });
 
@@ -2515,27 +2552,22 @@
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (state !== 'playing') return;
     if (e.button === 0) {
-      const rect = canvas.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-
-      // Check if clicking one of the 3 unit slots inside the keep
-      for (const slot of KEEP_SLOTS) {
-        const sx = centerX + slot.ox;
-        const sy = centerY + slot.oy;
-        if (Math.hypot(cx - sx, cy - sy) <= slot.r + 3) {
-          selectUnit(slot.type);
-          return;
-        }
-      }
-
-      // Clicking inside castle wall without hitting a slot does nothing; outside trains a troop
-      if (Math.hypot(cx - centerX, cy - centerY) <= CASTLE_RADIUS) return;
-      queueTroopsAt(cx, cy);
+      handleFieldPress(e.clientX, e.clientY);
     }
   });
+
+  canvas.addEventListener(
+    'touchstart',
+    (e) => {
+      if (state !== 'playing') return;
+      e.preventDefault();
+      if (e.touches.length > 0) {
+        handleFieldPress(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    },
+    { passive: false }
+  );
 
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
