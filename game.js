@@ -3043,8 +3043,8 @@
   // =========================================================================
   const DEMO_SCENES = [
     { winner: 'melee', loser: 'cavalry', label: 'Cavalry is countered by Pikemen [1]' },
-    { winner: 'cavalry', loser: 'ranged', label: 'Archers are countered by Cavalry [3]' },
     { winner: 'ranged', loser: 'melee', label: 'Pikemen are countered by Archers [2]' },
+    { winner: 'cavalry', loser: 'ranged', label: 'Archers are countered by Cavalry [3]' },
   ];
 
   const demoSim = {
