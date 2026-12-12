@@ -2500,23 +2500,24 @@
     const teamHighlight = hitFlash > 0 ? '#ffffff' : team === 'player' ? spec.playerAccent : spec.enemyAccent;
 
     if (type === 'melee') {
-      // PIKEMAN: Team-colored soldier circle + ONE iconic extra-long silver-grey pike
+      // PIKEMAN: Team-colored soldier circle + ONE iconic extra-long silver-grey pike offset to the right side
       const tipX = radius + 25;
+      const pikeY = radius * 0.78;
       c.strokeStyle = '#cbd5e1';
       c.lineWidth = 2.6;
       c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(-radius * 0.85, radius * 0.42);
-      c.lineTo(tipX - 5, radius * 0.42);
+      c.moveTo(-radius * 0.85, pikeY);
+      c.lineTo(tipX - 5, pikeY);
       c.stroke();
 
       c.fillStyle = '#f8fafc';
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1;
       c.beginPath();
-      c.moveTo(tipX + 2.5, radius * 0.42);
-      c.lineTo(tipX - 6, radius * 0.42 - 3);
-      c.lineTo(tipX - 6, radius * 0.42 + 3);
+      c.moveTo(tipX + 2.5, pikeY);
+      c.lineTo(tipX - 6, pikeY - 3);
+      c.lineTo(tipX - 6, pikeY + 3);
       c.closePath();
       c.fill();
       c.stroke();
