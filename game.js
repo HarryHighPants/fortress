@@ -399,6 +399,21 @@
       osc.stop(now + 0.11);
     }
 
+    playSelect() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.05);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    }
+
     playUnitTrained() {
       if (this.muted || !this.ctx) return;
       const now = this.ctx.currentTime;
@@ -572,6 +587,7 @@
     maxHp: CASTLE_MAX_HP,
     hitFlash: 0,
     goldFlash: 0,
+    noSpawnFlash: 0,
   };
 
   let gold = STARTING_GOLD;
@@ -1034,6 +1050,7 @@
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
     if (castle.hitFlash > 0) castle.hitFlash = Math.max(0, castle.hitFlash - dt * 4);
     if (castle.goldFlash > 0) castle.goldFlash = Math.max(0, castle.goldFlash - dt * 3.5);
+    if (castle.noSpawnFlash > 0) castle.noSpawnFlash = Math.max(0, castle.noSpawnFlash - dt * 3.2);
     if (waveBanner) {
       waveBanner.life -= dt;
       if (waveBanner.life <= 0) waveBanner = null;
@@ -1782,6 +1799,8 @@
 
   function drawAimIndicator() {
     if (state !== 'playing' || !mouse.inside) return;
+    // Hide deploy aim arrow when hovering inside the castle (where clicks select units instead of spawning)
+    if (Math.hypot(mouse.x - centerX, mouse.y - centerY) <= CASTLE_RADIUS + 8) return;
     const angle = Math.atan2(mouse.y - centerY, mouse.x - centerX);
     const spec = UNIT_TYPES[selectedUnit];
 
@@ -1844,6 +1863,18 @@
     ctx.arc(0, 0, CASTLE_RADIUS, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Expanding red warning ring if player clicks inside the keep trying to spawn
+    if (castle.noSpawnFlash > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(248, 113, 113, ${castle.noSpawnFlash * 0.9})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, CASTLE_RADIUS + 10 + (1 - castle.noSpawnFlash) * 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Inner keep courtyard floor
     ctx.fillStyle = dmgStage >= 3 ? '#292524' : '#334155';
@@ -2641,18 +2672,27 @@
     mouse.y = cy;
     mouse.inside = true;
 
-    // Clicking/tapping anywhere inside the keep selects the nearest of the 3 unit slots (super thumb-friendly!)
+    // Clicking/tapping inside the keep: switch unit if tapping a different slot, otherwise give clear feedback that you must click outside to deploy
     if (Math.hypot(cx - centerX, cy - centerY) <= CASTLE_RADIUS + 8) {
-      let nearest = KEEP_SLOTS[0];
+      sfx.init();
+      let nearest = null;
       let bestD = Infinity;
       for (const slot of KEEP_SLOTS) {
         const d = Math.hypot(cx - (centerX + slot.ox), cy - (centerY + slot.oy));
-        if (d < bestD) {
+        if (d <= slot.r + 12 && d < bestD) {
           bestD = d;
           nearest = slot;
         }
       }
-      selectUnit(nearest.type);
+      if (nearest && nearest.type !== selectedUnit) {
+        selectUnit(nearest.type);
+        sfx.playSelect();
+        return;
+      }
+      // Clear feedback that you can't spawn inside the castle
+      sfx.playError();
+      castle.noSpawnFlash = 1;
+      addFloatingText(centerX, centerY - CASTLE_RADIUS - 18, 'Click outside keep to send troops', '#fca5a5', 12);
       return;
     }
 
