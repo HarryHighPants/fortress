@@ -540,10 +540,9 @@
   const btnSound = document.getElementById('btn-sound');
   const btnPause = document.getElementById('btn-pause');
   const perkBarEl = document.getElementById('perk-bar');
-  const ingameTriangle = document.getElementById('ingame-triangle');
   const demoCanvas = document.getElementById('demo-canvas');
   const demoCtx = demoCanvas ? demoCanvas.getContext('2d') : null;
-  const demoPills = Array.from(document.querySelectorAll('.demo-pill'));
+  const demoPills = Array.from(document.querySelectorAll('#demo-pills .demo-row'));
   const overlay = document.getElementById('overlay');
   const startCard = document.getElementById('start-card');
   const gameoverCard = document.getElementById('gameover-card');
@@ -2871,7 +2870,6 @@
     selectUnit('melee');
 
     state = 'playing';
-    ingameTriangle.classList.remove('hidden');
     overlay.classList.add('hidden');
     startCard.classList.add('hidden');
     gameoverCard.classList.add('hidden');
@@ -3024,9 +3022,9 @@
   // LIVE MINI-SANDBOX DEMO (Start Screen — runs actual unit combat rules!)
   // =========================================================================
   const DEMO_SCENES = [
-    { winner: 'melee', loser: 'cavalry', label: 'Pikemen [1] counters Cavalry' },
-    { winner: 'cavalry', loser: 'ranged', label: 'Cavalry [3] counters Archers' },
-    { winner: 'ranged', loser: 'melee', label: 'Archers [2] counters Pikemen' },
+    { winner: 'melee', loser: 'cavalry', label: 'Cavalry is countered by Pikemen [1]' },
+    { winner: 'cavalry', loser: 'ranged', label: 'Archers are countered by Cavalry [3]' },
+    { winner: 'ranged', loser: 'melee', label: 'Pikemen are countered by Archers [2]' },
   ];
 
   const demoSim = {
@@ -3290,61 +3288,6 @@
     render();
     requestAnimationFrame(loop);
   }
-
-  // Populate the large visual Counter Triangle SVG in the Pause screen (Archers at bottom-center, clockwise "counters")
-  function buildLargeTriangleSvg() {
-    return `
-    <svg viewBox="0 0 320 226" class="large-tri-svg" aria-label="Pikemen counters Cavalry, Cavalry counters Archers, Archers counters Pikemen">
-      <!-- Clean chevron symbols (open toward winner, pointing to countered unit): Pikemen > Cavalry > Archers > Pikemen -->
-      <text x="160" y="55" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-size="22" font-weight="900">&gt;</text>
-      <text x="208" y="120" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-size="22" font-weight="900" transform="rotate(-52 208 120)">&lt;</text>
-      <text x="112" y="120" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-size="22" font-weight="900" transform="rotate(52 112 120)">&lt;</text>
-
-      <!-- TOP-LEFT: Pikemen (1) -->
-      <g transform="translate(72, 54)">
-        <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
-        <g transform="translate(-4, 2) rotate(-32) scale(1.2)">
-          <line x1="-5" y1="3.5" x2="16" y2="3.5" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
-          <polygon points="22,3.5 14.5,0.8 14.5,6.2" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>
-          <circle r="7.5" fill="#2563eb" stroke="#0f172a" stroke-width="1.6"/>
-          <circle r="3.4" fill="#93c5fd"/>
-        </g>
-        <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Pikemen [1]</text>
-      </g>
-
-      <!-- TOP-RIGHT: Cavalry (3) — bigger horse + ears + tail + blue rider -->
-      <g transform="translate(248, 54)">
-        <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
-        <g transform="translate(-1, 1) rotate(-28) scale(1.05)">
-          <path d="M -14,0 Q -20,-3 -22,2" fill="none" stroke="#3b1f0b" stroke-width="2.6" stroke-linecap="round"/>
-          <rect x="-15" y="-6.5" width="26" height="13" rx="6.5" fill="#8b5a2b" stroke="#0f172a" stroke-width="1.7"/>
-          <ellipse cx="14.5" cy="0" rx="6.2" ry="3.8" fill="#8b5a2b" stroke="#0f172a" stroke-width="1.5"/>
-          <polygon points="9,-4 12.5,-7.5 14,-3" fill="#6b4220" stroke="#0f172a" stroke-width="0.9"/>
-          <polygon points="9,4 12.5,7.5 14,3" fill="#6b4220" stroke="#0f172a" stroke-width="0.9"/>
-          <line x1="5" y1="0" x2="12" y2="0" stroke="#3b1f0b" stroke-width="2.4" stroke-linecap="round"/>
-          <circle cx="-2.5" cy="0" r="5.6" fill="#2563eb" stroke="#0f172a" stroke-width="1.5"/>
-          <circle cx="-2.5" cy="0" r="2.4" fill="#93c5fd"/>
-        </g>
-        <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Cavalry [3]</text>
-      </g>
-
-      <!-- BOTTOM-CENTER: Archers (2) — blue archer with bold curved wooden bow -->
-      <g transform="translate(160, 168)">
-        <circle r="28" fill="rgba(59, 130, 246, 0.14)" stroke="#60a5fa" stroke-width="2"/>
-        <g transform="translate(-2, 1) rotate(-28) scale(1.25)">
-          <line x1="5.5" y1="-9.5" x2="5.5" y2="9.5" stroke="#e2e8f0" stroke-width="1"/>
-          <path d="M 5.5,-9.5 Q 13.5,0 5.5,9.5" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/>
-          <polygon points="6,0 -6.5,-7 -4,0 -6.5,7" fill="#2563eb" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
-          <circle cx="-1" cy="0" r="2.8" fill="#93c5fd"/>
-        </g>
-        <text y="42" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800">Archers [2]</text>
-      </g>
-    </svg>
-    `;
-  }
-  document.querySelectorAll('.tri-slot[data-triangle="large"]').forEach((el, idx) => {
-    el.innerHTML = buildLargeTriangleSvg(`arr-lg-${idx}`);
-  });
 
   updateHUD();
   requestAnimationFrame(loop);
