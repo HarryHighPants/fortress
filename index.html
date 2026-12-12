@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fortress — Castle Defense</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Minimal Top Controls -->
+    <header id="top-hud">
+      <div id="perk-bar" class="hud-group perk-bar" aria-label="Active Perks"></div>
+      <div class="hud-group">
+        <button id="btn-sound" class="icon-btn" title="Mute (M)">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
+      </div>
+    </header>
+
+    <!-- Start / Perk / Pause / End Overlays -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-card" id="start-card">
+        <div class="badge">10 WAVES • 360° CASTLE DEFENSE</div>
+        <h1>Fortress</h1>
+
+        <!-- Emphasized Scissors-Paper-Rock Matchup (3 clean rows) -->
+        <div class="rps-hero">
+          <div class="rps-hero-title">UNIT MATCHUPS</div>
+          <div class="rps-rows">
+            <div class="rps-row">
+              <div class="rps-node melee"><span class="rps-emoji">🛡️</span><span>Melee</span></div>
+              <span class="rps-beat">beats ▶</span>
+              <div class="rps-node cavalry"><span class="rps-emoji">🐎</span><span>Cavalry</span></div>
+            </div>
+            <div class="rps-row">
+              <div class="rps-node cavalry"><span class="rps-emoji">🐎</span><span>Cavalry</span></div>
+              <span class="rps-beat">beats ▶</span>
+              <div class="rps-node ranged"><span class="rps-emoji">🏹</span><span>Archers</span></div>
+            </div>
+            <div class="rps-row">
+              <div class="rps-node ranged"><span class="rps-emoji">🏹</span><span>Archers</span></div>
+              <span class="rps-beat">beats ▶</span>
+              <div class="rps-node melee"><span class="rps-emoji">🛡️</span><span>Melee</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="start-highlights">
+          <div class="highlight-pill">🏰 Survive <strong>10 Waves</strong> from every direction</div>
+          <div class="highlight-pill">🧭 Press <code>1</code> <code>2</code> <code>3</code> to switch troop type and <strong>click</strong> to train</div>
+        </div>
+
+        <button id="btn-start" class="primary-btn">Defend the Castle</button>
+      </div>
+
+      <div class="overlay-card hidden" id="gameover-card">
+        <div class="badge danger">THE KEEP HAS FALLEN</div>
+        <h1>Game Over</h1>
+        <div class="final-stats">
+          <div class="final-stat">
+            <span class="final-label">Wave Reached</span>
+            <span id="final-wave" class="final-val">1 / 10</span>
+          </div>
+          <div class="final-stat">
+            <span class="final-label">Enemies Defeated</span>
+            <span id="final-kills" class="final-val">0</span>
+          </div>
+          <div class="final-stat">
+            <span class="final-label">Troops Trained</span>
+            <span id="final-deployed" class="final-val">0</span>
+          </div>
+        </div>
+        <button id="btn-restart" class="primary-btn">Play Again</button>
+      </div>
+
+      <div class="overlay-card hidden" id="victory-card">
+        <div class="badge victory">VICTORY — ALL 10 WAVES CLEARED</div>
+        <h1>The Fortress Stands!</h1>
+        <p class="subtitle">You held the keep through all 10 waves and crushed the final assault.</p>
+        <div class="final-stats">
+          <div class="final-stat">
+            <span class="final-label">Castle HP Left</span>
+            <span id="victory-hp" class="final-val">500</span>
+          </div>
+          <div class="final-stat">
+            <span class="final-label">Enemies Defeated</span>
+            <span id="victory-kills" class="final-val">0</span>
+          </div>
+          <div class="final-stat">
+            <span class="final-label">Troops Trained</span>
+            <span id="victory-deployed" class="final-val">0</span>
+          </div>
+        </div>
+        <button id="btn-play-again" class="primary-btn">Play Again</button>
+      </div>
+
+      <div class="overlay-card hidden" id="perk-card">
+        <div class="badge victory" id="perk-wave-badge">WAVE 1 CLEARED</div>
+        <h1>Choose a Perk</h1>
+        <p class="subtitle" id="perk-subtitle">Pick 1 upgrade before the next wave!</p>
+        <div id="perk-choices" class="perk-grid"></div>
+      </div>
+
+      <div class="overlay-card hidden" id="pause-card">
+        <div class="badge">PAUSED</div>
+        <h1>Battle Paused</h1>
+        <div class="pause-actions">
+          <button id="btn-resume" class="primary-btn">Resume</button>
+          <button id="btn-restart-pause" class="secondary-btn">Restart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
