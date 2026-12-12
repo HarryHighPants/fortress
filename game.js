@@ -2650,6 +2650,15 @@
       c.arc(-radius * 0.18, 0, radius * 0.17, 0, Math.PI * 2);
       c.fill();
 
+      // Small steel-rimmed knight shield held on the rider's left side
+      c.fillStyle = teamFill;
+      c.strokeStyle = '#e2e8f0';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.ellipse(radius * 0.08, -radius * 0.44, radius * 0.28, radius * 0.16, -0.25, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
       // Short steel cavalry sword held out to the right side
       c.save();
       c.translate(radius * 0.05, radius * 0.36);
