@@ -3295,10 +3295,10 @@
   function buildLargeTriangleSvg() {
     return `
     <svg viewBox="0 0 320 226" class="large-tri-svg" aria-label="Pikemen counters Cavalry, Cavalry counters Archers, Archers counters Pikemen">
-      <!-- Clockwise "counters": Pikemen (TL) -> Cavalry (TR) -> Archers (Bottom-Center) -> Pikemen -->
-      <text x="160" y="55" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12" font-weight="800">counters</text>
-      <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12" font-weight="800" transform="rotate(-52 210 122)">counters</text>
-      <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12" font-weight="800" transform="rotate(52 110 122)">counters</text>
+      <!-- Clean chevron symbols (open toward winner, pointing to countered unit): Pikemen > Cavalry > Archers > Pikemen -->
+      <text x="160" y="55" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-size="22" font-weight="900">&gt;</text>
+      <text x="208" y="120" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-size="22" font-weight="900" transform="rotate(-52 208 120)">&lt;</text>
+      <text x="112" y="120" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-size="22" font-weight="900" transform="rotate(52 112 120)">&lt;</text>
 
       <!-- TOP-LEFT: Pikemen (1) -->
       <g transform="translate(72, 54)">
