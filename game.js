@@ -2535,7 +2535,7 @@
       c.fill();
       c.stroke();
     } else if (type === 'ranged') {
-      // ARCHER: Sleek team-colored chevron body + ONE iconic bold curved white bow
+      // ARCHER: Clean round team-colored soldier body + ONE iconic bold curved white bow
       c.strokeStyle = 'rgba(203, 213, 225, 0.85)';
       c.lineWidth = 1.1;
       c.beginPath();
@@ -2554,19 +2554,14 @@
       c.fillStyle = teamFill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.8;
-      c.lineJoin = 'round';
       c.beginPath();
-      c.moveTo(radius * 0.78, 0);
-      c.lineTo(-radius * 0.9, -radius * 0.9);
-      c.lineTo(-radius * 0.52, 0);
-      c.lineTo(-radius * 0.9, radius * 0.9);
-      c.closePath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
       c.fill();
       c.stroke();
 
       c.fillStyle = teamHighlight;
       c.beginPath();
-      c.arc(-radius * 0.14, 0, radius * 0.36, 0, Math.PI * 2);
+      c.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
       c.fill();
     } else {
       // CAVALRY: Larger warhorse (noticeably bigger than infantry) with tail, ears, tapered head & team rider
