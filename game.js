@@ -1625,6 +1625,45 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
+    // Subtle organic meadow clearing around the castle (marks COMBAT_RING_RADIUS naturally)
+    ctx.save();
+    ctx.beginPath();
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const wobble = Math.sin(a * 7 + 0.6) * 5 + Math.cos(a * 11 - 0.4) * 3.5;
+      const r = COMBAT_RING_RADIUS + wobble;
+      const px = centerX + Math.cos(a) * r;
+      const py = centerY + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(134, 197, 108, 0.065)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(163, 217, 134, 0.14)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Loose little grass tufts dotted softly around the clearing edge
+    ctx.strokeStyle = 'rgba(134, 197, 108, 0.22)';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2 + Math.sin(i * 4.7) * 0.06;
+      const wobble = Math.sin(a * 7 + 0.6) * 5 + Math.cos(a * 11 - 0.4) * 3.5;
+      const r = COMBAT_RING_RADIUS + wobble + (i % 3 - 1) * 3;
+      const tx = centerX + Math.cos(a) * r;
+      const ty = centerY + Math.sin(a) * r;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - 2.5, ty - 4.5);
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + 2.5, ty - 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     ctx.fillStyle = 'rgba(120, 113, 108, 0.28)';
     ctx.beginPath();
     ctx.arc(centerX, centerY, CASTLE_RADIUS + 20, 0, Math.PI * 2);
