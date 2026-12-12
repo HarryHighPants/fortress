@@ -645,8 +645,9 @@
   }
 
   function resize() {
-    const cssW = window.innerWidth;
-    const cssH = window.innerHeight;
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(1, rect.width || window.innerWidth);
+    const cssH = Math.max(1, rect.height || window.innerHeight);
     // Automatically zoom out on narrow/mobile screens so enemies always spawn at a fair distance
     viewScale = Math.min(1, cssW / MIN_WORLD_SPAN, cssH / MIN_WORLD_SPAN);
     width = cssW / viewScale;
@@ -656,13 +657,17 @@
     // Largest grass circle that fits comfortably inside the viewport without overflowing
     combatRingRadius = Math.max(CASTLE_RADIUS + 80, Math.min(width, height) / 2 - 22);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(cssW * dpr);
-    canvas.height = Math.floor(cssH * dpr);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
     buildScenery();
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+  }
   resize();
 
   // =========================================================================
@@ -2571,19 +2576,21 @@
     mouse.y = cy;
     mouse.inside = true;
 
-    // Check if tapping/clicking one of the 3 unit slots inside the keep (generous hit area on mobile)
-    const hitPad = viewScale < 0.85 ? 8 : 3;
-    for (const slot of KEEP_SLOTS) {
-      const sx = centerX + slot.ox;
-      const sy = centerY + slot.oy;
-      if (Math.hypot(cx - sx, cy - sy) <= slot.r + hitPad) {
-        selectUnit(slot.type);
-        return;
+    // Clicking/tapping anywhere inside the keep selects the nearest of the 3 unit slots (super thumb-friendly!)
+    if (Math.hypot(cx - centerX, cy - centerY) <= CASTLE_RADIUS + 8) {
+      let nearest = KEEP_SLOTS[0];
+      let bestD = Infinity;
+      for (const slot of KEEP_SLOTS) {
+        const d = Math.hypot(cx - (centerX + slot.ox), cy - (centerY + slot.oy));
+        if (d < bestD) {
+          bestD = d;
+          nearest = slot;
+        }
       }
+      selectUnit(nearest.type);
+      return;
     }
 
-    // Clicking inside castle wall without hitting a slot does nothing; outside trains a troop
-    if (Math.hypot(cx - centerX, cy - centerY) <= CASTLE_RADIUS) return;
     queueTroopsAt(cx, cy);
   }
 
