@@ -1835,10 +1835,16 @@
     // 0: pristine (>75%), 1: cracked (51-75%), 2: breached & smoking (26-50%), 3: burning & critical (<=25%)
     const dmgStage = hpRatio > 0.75 ? 0 : hpRatio > 0.5 ? 1 : hpRatio > 0.25 ? 2 : 3;
 
-    // Drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    // Ground drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
     ctx.beginPath();
-    ctx.arc(4, 6, CASTLE_RADIUS + 4, 0, Math.PI * 2);
+    ctx.arc(5, 7, CASTLE_RADIUS + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer sloped stone foundation skirt
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(0, 0, CASTLE_RADIUS + 3, 0, Math.PI * 2);
     ctx.fill();
 
     // Scattered stone rubble around base once damaged
@@ -1847,22 +1853,72 @@
       ctx.fillStyle = '#475569';
       for (let i = 0; i < rubbleCount; i++) {
         const a = i * 2.399 + 0.4;
-        const r = CASTLE_RADIUS + 4 + (i % 3) * 4;
+        const r = CASTLE_RADIUS + 5 + (i % 3) * 4;
         ctx.beginPath();
         ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2.5 + (i % 3), 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // Outer stone wall — darkens & chars through damage stages
+    // Outer stone curtain wall — darkens & chars through damage stages
     const wallColors = ['#64748b', '#5b6778', '#4b5563', '#3f3f46'];
+    const parapetColors = ['#94a3b8', '#8391a3', '#6b7280', '#52525b'];
     ctx.fillStyle = castle.hitFlash > 0.1 ? '#fca5a5' : wallColors[dmgStage];
-    ctx.strokeStyle = dmgStage === 3 ? '#7f1d1d' : '#334155';
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = dmgStage === 3 ? '#7f1d1d' : '#1e293b';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(0, 0, CASTLE_RADIUS, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Crenellated stone merlons (battlements) around the outer parapet
+    const merlonCount = 24;
+    for (let i = 0; i < merlonCount; i++) {
+      // Skip merlons right where the 4 corner turrets sit
+      const a = (i / merlonCount) * Math.PI * 2;
+      const nearTurret = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+        (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.18
+      );
+      if (nearTurret) continue;
+      // In damaged stages, knock out a few merlons for jagged battle-scarred walls
+      if (dmgStage >= 2 && (i === 5 || i === 17)) continue;
+      if (dmgStage >= 3 && (i === 11 || i === 23)) continue;
+
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = castle.hitFlash > 0.1 ? '#fecaca' : parapetColors[dmgStage];
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.fillRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
+      ctx.strokeRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
+      ctx.restore();
+    }
+
+    // 4 Arched Fortress Gates (N, E, S, W) with oak doors & iron bands
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.save();
+      ctx.rotate(a);
+      // Stone gatehouse frame
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(CASTLE_RADIUS - 11, -8, 12, 16);
+      ctx.strokeRect(CASTLE_RADIUS - 11, -8, 12, 16);
+      // Timber gate
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(CASTLE_RADIUS - 7, -5.5, 7.5, 11);
+      // Iron portcullis bars
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(CASTLE_RADIUS - 7, -2);
+      ctx.lineTo(CASTLE_RADIUS + 0.5, -2);
+      ctx.moveTo(CASTLE_RADIUS - 7, 2);
+      ctx.lineTo(CASTLE_RADIUS + 0.5, 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Expanding red warning ring if player clicks inside the keep trying to spawn
     if (castle.noSpawnFlash > 0.02) {
@@ -1876,17 +1932,45 @@
       ctx.restore();
     }
 
-    // Inner keep courtyard floor
-    ctx.fillStyle = dmgStage >= 3 ? '#292524' : '#334155';
+    // Inner keep courtyard floor with subtle flagstone paving
+    const floorR = CASTLE_RADIUS - 11;
+    const floorGrad = ctx.createRadialGradient(-8, -8, 4, 0, 0, floorR);
+    if (dmgStage >= 3) {
+      floorGrad.addColorStop(0, '#3a3432');
+      floorGrad.addColorStop(1, '#262220');
+    } else {
+      floorGrad.addColorStop(0, '#44546a');
+      floorGrad.addColorStop(1, '#2c384a');
+    }
+    ctx.fillStyle = floorGrad;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, CASTLE_RADIUS - 10, 0, Math.PI * 2);
+    ctx.arc(0, 0, floorR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+
+    // Subtle concentric flagstone mortar seams inside courtyard
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, floorR * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (floorR * 0.68), Math.sin(a) * (floorR * 0.68));
+      ctx.lineTo(Math.cos(a) * floorR, Math.sin(a) * floorR);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Wall cracks scaling with damage stage
     if (dmgStage >= 1) {
       const crackAngles = [0.2, 1.9, 3.6, 5.1, 0.95, 2.75, 4.4, 5.85];
       const crackCount = dmgStage === 1 ? 3 : dmgStage === 2 ? 6 : 8;
-      ctx.strokeStyle = dmgStage === 3 ? 'rgba(239, 68, 68, 0.72)' : 'rgba(15, 23, 42, 0.78)';
+      ctx.strokeStyle = dmgStage === 3 ? 'rgba(239, 68, 68, 0.78)' : 'rgba(15, 23, 42, 0.8)';
       ctx.lineWidth = dmgStage >= 2 ? 2.2 : 1.6;
       for (let i = 0; i < crackCount; i++) {
         const a = crackAngles[i];
@@ -1901,8 +1985,8 @@
       }
     }
 
-    // 4 Corner Turrets (progressively crumble in stages 2 & 3)
-    const turretOffset = CASTLE_RADIUS - 6;
+    // 4 Corner Watch Towers (detailed conical blue slate roofs + golden finials; crumble in stages 2 & 3)
+    const turretOffset = CASTLE_RADIUS - 5;
     const crumbledCount = dmgStage === 3 ? 3 : dmgStage === 2 ? 1 : 0;
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + Math.PI / 4;
@@ -1910,42 +1994,84 @@
       const ty = Math.sin(a) * turretOffset;
       const isCrumbled = i < crumbledCount;
 
+      ctx.save();
+      ctx.translate(tx, ty);
+
+      // Tower shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.arc(2, 2.5, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+
       if (isCrumbled) {
-        // Crumbled stone stump + scorched pit
+        // Jagged crumbled masonry stump
         ctx.fillStyle = '#334155';
-        ctx.strokeStyle = '#1e293b';
+        ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(tx, ty, 8.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Flickering fire on crumbled turrets in critical stage
+        // Broken inner stone blocks
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-5, -3, 4, 4);
+        ctx.fillRect(1, 1, 4, 3.5);
+
         if (dmgStage === 3) {
           const flick = 0.75 + 0.25 * Math.sin(time * 16 + i * 2);
           ctx.fillStyle = `rgba(249, 115, 22, ${0.85 * flick})`;
           ctx.beginPath();
-          ctx.arc(tx, ty, 5.5 * flick, 0, Math.PI * 2);
+          ctx.arc(0, 0, 6 * flick, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = `rgba(253, 224, 71, ${0.9 * flick})`;
           ctx.beginPath();
-          ctx.arc(tx, ty - 1, 2.8 * flick, 0, Math.PI * 2);
+          ctx.arc(0, -1, 3 * flick, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
+        // Stone machicolation base ring
         ctx.fillStyle = dmgStage >= 2 ? '#94a3b8' : '#cbd5e1';
         ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#1d4ed8';
+        // Conical royal blue roof
+        const roofGrad = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, 8.5);
+        roofGrad.addColorStop(0, '#3b82f6');
+        roofGrad.addColorStop(1, '#1e3a8a');
+        ctx.fillStyle = roofGrad;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(tx, ty, 5.2, 0, Math.PI * 2);
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+
+        // Radial roof shingle lines
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.lineWidth = 0.8;
+        for (let s = 0; s < 6; s++) {
+          const sa = (s / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(sa) * 8.5, Math.sin(sa) * 8.5);
+          ctx.stroke();
+        }
+
+        // Golden roof finial tip
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
+      ctx.restore();
     }
 
     // Draw charming camp props around/beside the castle for each chosen perk
