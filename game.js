@@ -2636,7 +2636,7 @@
       c.fill();
       c.stroke();
 
-      // Team-colored rider seated on saddle (no long spear so Cavalry never looks like Pikemen)
+      // Team-colored rider seated on saddle
       c.fillStyle = teamFill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.7;
@@ -2649,6 +2649,32 @@
       c.beginPath();
       c.arc(-radius * 0.18, 0, radius * 0.17, 0, Math.PI * 2);
       c.fill();
+
+      // Short steel cavalry sword held out to the right side
+      c.save();
+      c.translate(radius * 0.05, radius * 0.36);
+      c.rotate(0.45);
+      // Blade
+      c.fillStyle = '#f8fafc';
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(0, -1.6);
+      c.lineTo(radius * 0.72, -1.2);
+      c.lineTo(radius * 0.92, 0);
+      c.lineTo(radius * 0.72, 1.2);
+      c.lineTo(0, 1.6);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // Tiny gold crossguard
+      c.strokeStyle = '#facc15';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(0, -3.2);
+      c.lineTo(0, 3.2);
+      c.stroke();
+      c.restore();
     }
   }
 
