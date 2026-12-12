@@ -2107,11 +2107,17 @@
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      // Render the actual unit sprite right inside the keep selector slot!
+      // Render the actual unit sprite centered cleanly inside the keep selector slot (clipped to circle)
       ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, slot.r - 1.5, 0, Math.PI * 2);
+      ctx.clip();
       ctx.globalAlpha = canAfford ? 1.0 : 0.38;
+      const offX = slot.type === 'melee' ? -3 : slot.type === 'cavalry' ? -1.5 : -1.5;
+      const offY = slot.type === 'melee' ? 2 : 1;
+      ctx.translate(offX, offY);
       ctx.rotate(-0.52);
-      const spriteScale = slot.type === 'cavalry' ? 0.66 : slot.type === 'melee' ? 0.7 : 0.82;
+      const spriteScale = slot.type === 'cavalry' ? 0.56 : slot.type === 'melee' ? 0.68 : 0.74;
       ctx.scale(spriteScale, spriteScale);
       drawUnitSprite(slot.type, 'player', spec.radius, 0);
       ctx.restore();
@@ -2496,189 +2502,222 @@
     const fill = hitFlash > 0 ? '#ffffff' : baseColor;
 
     if (type === 'melee') {
-      // Pikeman: extra-long bright silver pike + bold shield + bright armor
+      // PIKEMAN: armored shoulders + steel helmet + kite shield (left) + long oak pike with wide steel spearhead (right)
       const spearTip = radius + 19;
-      c.strokeStyle = '#e2e8f0';
+
+      // Long oak spear shaft (warm wood so it clearly reads as a pike, not an arrow)
+      c.strokeStyle = '#b45309';
       c.lineWidth = 2.6;
+      c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(-6, 4.5);
-      c.lineTo(spearTip - 4, 4.5);
+      c.moveTo(-radius * 0.9, radius * 0.55);
+      c.lineTo(spearTip - 4, radius * 0.55);
       c.stroke();
 
-      c.fillStyle = '#ffffff';
+      // Gleaming wide steel spearhead
+      c.fillStyle = '#f8fafc';
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 0.8;
+      c.lineWidth = 0.9;
       c.beginPath();
-      c.moveTo(spearTip + 3, 4.5);
-      c.lineTo(spearTip - 5, 1.6);
-      c.lineTo(spearTip - 5, 7.4);
+      c.moveTo(spearTip + 3.5, radius * 0.55);
+      c.lineTo(spearTip - 5.5, radius * 0.55 - 3.2);
+      c.lineTo(spearTip - 4, radius * 0.55);
+      c.lineTo(spearTip - 5.5, radius * 0.55 + 3.2);
       c.closePath();
       c.fill();
       c.stroke();
 
+      // Broad armored shoulders (rounded capsule perpendicular to facing)
       c.fillStyle = fill;
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.8;
+      c.lineWidth = 1.6;
       c.beginPath();
-      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.roundRect(-radius * 0.58, -radius * 0.95, radius * 1.05, radius * 1.9, radius * 0.52);
       c.fill();
       c.stroke();
 
-      // Helmet highlight
-      c.fillStyle = 'rgba(255, 255, 255, 0.35)';
-      c.beginPath();
-      c.arc(-2, -2, radius * 0.36, 0, Math.PI * 2);
-      c.fill();
-
-      // Bold high-contrast kite shield on front-left
-      c.fillStyle = accent;
+      // Steel helmet in center
+      c.fillStyle = hitFlash > 0 ? '#ffffff' : '#e2e8f0';
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.3;
+      c.lineWidth = 1.4;
       c.beginPath();
-      c.arc(radius * 0.55, -2.5, radius * 0.62, -Math.PI * 0.68, Math.PI * 0.68);
+      c.arc(-radius * 0.05, 0, radius * 0.56, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
+      // Helmet ridge
+      c.strokeStyle = '#64748b';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(-radius * 0.45, 0);
+      c.lineTo(radius * 0.35, 0);
+      c.stroke();
+
+      // Angled kite/heater shield held on front-left with steel rim
+      c.fillStyle = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#0284c7' : '#b91c1c';
+      c.strokeStyle = '#e2e8f0';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(radius * 0.25, -radius * 1.05);
+      c.lineTo(radius * 1.15, -radius * 0.7);
+      c.lineTo(radius * 1.0, -radius * 0.1);
+      c.lineTo(radius * 0.25, 0);
+      c.closePath();
       c.fill();
       c.stroke();
     } else if (type === 'ranged') {
-      // Archer: unmistakable bright curved golden bow + white nocked arrow + hood + quiver
-      c.fillStyle = '#92400e';
-      c.strokeStyle = '#0f172a';
-      c.lineWidth = 1;
-      c.fillRect(-radius * 1.18, -radius * 0.72, radius * 0.55, radius * 0.95);
-      c.strokeRect(-radius * 1.18, -radius * 0.72, radius * 0.55, radius * 0.95);
-
-      c.strokeStyle = '#ffffff';
-      c.lineWidth = 1.4;
-      c.beginPath();
-      c.moveTo(-radius * 1.0, -radius * 0.72);
-      c.lineTo(-radius * 1.22, -radius * 1.12);
-      c.moveTo(-radius * 0.76, -radius * 0.72);
-      c.lineTo(-radius * 0.85, -radius * 1.14);
-      c.stroke();
-
+      // ARCHER: clean ranger shoulders + pointed teardrop hood + wooden bow held forward + arrow
+      // Cloaked shoulders
       c.fillStyle = fill;
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.7;
+      c.lineWidth = 1.6;
       c.beginPath();
-      c.ellipse(-radius * 0.14, 0, radius * 0.74, radius * 0.98, 0, 0, Math.PI * 2);
+      c.roundRect(-radius * 0.72, -radius * 1.05, radius * 1.1, radius * 2.1, radius * 0.52);
       c.fill();
       c.stroke();
 
+      // Pointed ranger hood (teardrop pointing slightly back)
       c.fillStyle = hitFlash > 0 ? '#ffffff' : accent;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.3;
       c.beginPath();
-      c.arc(radius * 0.08, 0, radius * 0.54, 0, Math.PI * 2);
+      c.moveTo(-radius * 1.05, 0);
+      c.quadraticCurveTo(-radius * 0.35, -radius * 0.68, radius * 0.42, -radius * 0.48);
+      c.quadraticCurveTo(radius * 0.8, 0, radius * 0.42, radius * 0.48);
+      c.quadraticCurveTo(-radius * 0.35, radius * 0.68, -radius * 1.05, 0);
+      c.closePath();
       c.fill();
       c.stroke();
 
       // Bowstring
-      c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      c.strokeStyle = 'rgba(241, 245, 249, 0.85)';
       c.lineWidth = 1.1;
       c.beginPath();
-      c.moveTo(radius * 0.78, -radius * 1.12);
-      c.lineTo(radius * 0.78, radius * 1.12);
+      c.moveTo(radius * 0.82, -radius * 1.2);
+      c.lineTo(radius * 0.82, radius * 1.2);
       c.stroke();
 
-      // Large bright golden recurve bow (pops clearly against dark green grass!)
-      c.strokeStyle = '#fde047';
+      // Clean curved wooden bow
+      c.strokeStyle = '#d97706';
       c.lineWidth = 2.8;
+      c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(radius * 0.78, -radius * 1.12);
-      c.quadraticCurveTo(radius * 1.62, 0, radius * 0.78, radius * 1.12);
+      c.moveTo(radius * 0.82, -radius * 1.2);
+      c.quadraticCurveTo(radius * 1.78, 0, radius * 0.82, radius * 1.2);
       c.stroke();
 
-      // Crisp white nocked arrow pointing forward
-      c.strokeStyle = '#ffffff';
+      // Crisp arrow nocked on bow
+      c.strokeStyle = '#fef08a';
       c.lineWidth = 1.6;
       c.beginPath();
-      c.moveTo(radius * 0.35, 0);
-      c.lineTo(radius * 1.72, 0);
+      c.moveTo(radius * 0.28, 0);
+      c.lineTo(radius * 1.85, 0);
       c.stroke();
-    } else {
-      // Cavalry: high-contrast bright ivory/pale-steel warhorse so it POPS against the dark green grass!
-      const horseCoat = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#f8fafc' : '#d4d4d8';
-      const maneColor = team === 'player' ? '#cbd5e1' : '#52525b';
 
-      // Flowing tail behind hindquarters
+      // Arrowhead
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.moveTo(radius * 2.05, 0);
+      c.lineTo(radius * 1.62, -2.2);
+      c.lineTo(radius * 1.62, 2.2);
+      c.closePath();
+      c.fill();
+    } else {
+      // CAVALRY: sculpted chestnut/tan equine silhouette (hindquarters, waist, shoulders, tapered snout + white blaze + ears + tail) + armored knight + lance
+      const horseCoat = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#c2783a' : '#854d27';
+      const maneColor = team === 'player' ? '#451a03' : '#1c1917';
+
+      // Flowing horse tail
       c.strokeStyle = maneColor;
       c.lineWidth = 3;
       c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(-radius * 1.15, 0);
-      c.quadraticCurveTo(-radius * 1.62, -2.8, -radius * 1.85, 2.0);
+      c.moveTo(-radius * 1.05, 0);
+      c.quadraticCurveTo(-radius * 1.65, -3.2, -radius * 1.85, 2.2);
       c.stroke();
 
-      // Bright high-contrast horse body
+      // Sculpted top-down horse body + tapered neck & muzzle (not a plain oval!)
       c.fillStyle = horseCoat;
       c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.8;
+      c.lineWidth = 1.7;
       c.beginPath();
-      c.ellipse(-radius * 0.05, 0, radius * 1.24, radius * 0.72, 0, 0, Math.PI * 2);
+      c.moveTo(-radius * 1.15, 0);
+      c.bezierCurveTo(-radius * 1.15, -radius * 0.68, -radius * 0.45, -radius * 0.72, radius * 0.1, -radius * 0.56);
+      c.bezierCurveTo(radius * 0.45, -radius * 0.46, radius * 0.72, -radius * 0.62, radius * 1.02, -radius * 0.46);
+      c.bezierCurveTo(radius * 1.32, -radius * 0.32, radius * 1.65, -radius * 0.24, radius * 1.78, 0);
+      c.bezierCurveTo(radius * 1.65, radius * 0.24, radius * 1.32, radius * 0.32, radius * 1.02, radius * 0.46);
+      c.bezierCurveTo(radius * 0.72, radius * 0.62, radius * 0.45, radius * 0.46, radius * 0.1, radius * 0.56);
+      c.bezierCurveTo(-radius * 0.45, radius * 0.72, -radius * 1.15, radius * 0.68, -radius * 1.15, 0);
+      c.closePath();
       c.fill();
       c.stroke();
 
-      // Horse head & snout extending forward
-      c.fillStyle = horseCoat;
-      c.beginPath();
-      c.ellipse(radius * 1.18, 0, radius * 0.56, radius * 0.36, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-
-      // Two pointed horse ears
+      // Two crisp pointed horse ears
       c.fillStyle = horseCoat;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.1;
       c.beginPath();
-      c.moveTo(radius * 0.76, -radius * 0.3);
-      c.lineTo(radius * 1.0, -radius * 0.62);
-      c.lineTo(radius * 1.12, -radius * 0.24);
+      c.moveTo(radius * 0.9, -radius * 0.42);
+      c.lineTo(radius * 1.2, -radius * 0.72);
+      c.lineTo(radius * 1.34, -radius * 0.28);
       c.closePath();
       c.fill();
       c.stroke();
 
       c.beginPath();
-      c.moveTo(radius * 0.76, radius * 0.3);
-      c.lineTo(radius * 1.0, radius * 0.62);
-      c.lineTo(radius * 1.12, radius * 0.24);
+      c.moveTo(radius * 0.9, radius * 0.42);
+      c.lineTo(radius * 1.2, radius * 0.72);
+      c.lineTo(radius * 1.34, radius * 0.28);
       c.closePath();
       c.fill();
       c.stroke();
 
-      // Mane stripe along neck
+      // White horse forehead blaze (instantly reads as a horse face!)
+      c.strokeStyle = '#fef3c7';
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(radius * 1.12, 0);
+      c.lineTo(radius * 1.62, 0);
+      c.stroke();
+
+      // Mane along neck
       c.strokeStyle = maneColor;
       c.lineWidth = 2.2;
       c.beginPath();
-      c.moveTo(radius * 0.45, 0);
-      c.lineTo(radius * 1.02, 0);
+      c.moveTo(radius * 0.38, 0);
+      c.lineTo(radius * 0.96, 0);
       c.stroke();
 
-      // Bright team-colored saddle blanket / barding
+      // Armored knight rider shoulders seated on saddle
       c.fillStyle = fill;
       c.strokeStyle = '#0f172a';
       c.lineWidth = 1.4;
       c.beginPath();
-      c.ellipse(-radius * 0.14, 0, radius * 0.68, radius * 0.68, 0, 0, Math.PI * 2);
+      c.roundRect(-radius * 0.56, -radius * 0.62, radius * 0.85, radius * 1.24, radius * 0.4);
       c.fill();
       c.stroke();
 
-      // Knight rider helmet
-      c.fillStyle = hitFlash > 0 ? '#ffffff' : team === 'player' ? '#38bdf8' : '#7f1d1d';
+      // Steel knight helmet
+      c.fillStyle = hitFlash > 0 ? '#ffffff' : '#e2e8f0';
       c.beginPath();
-      c.arc(-radius * 0.14, 0, radius * 0.38, 0, Math.PI * 2);
+      c.arc(-radius * 0.14, 0, radius * 0.39, 0, Math.PI * 2);
       c.fill();
       c.stroke();
 
-      // Couched bright steel lance + team pennant
-      c.strokeStyle = '#ffffff';
-      c.lineWidth = 2.5;
+      // Long couched oak & steel jousting lance on right side
+      c.strokeStyle = '#d97706';
+      c.lineWidth = 2.4;
       c.beginPath();
-      c.moveTo(-radius * 0.1, radius * 0.44);
-      c.lineTo(radius * 1.95, radius * 0.22);
+      c.moveTo(-radius * 0.2, radius * 0.52);
+      c.lineTo(radius * 1.9, radius * 0.28);
       c.stroke();
 
-      c.fillStyle = fill;
+      c.fillStyle = '#f8fafc';
       c.beginPath();
-      c.moveTo(radius * 1.5, radius * 0.26);
-      c.lineTo(radius * 1.14, radius * 0.62);
-      c.lineTo(radius * 1.2, radius * 0.28);
+      c.moveTo(radius * 2.22, radius * 0.24);
+      c.lineTo(radius * 1.72, radius * 0.08);
+      c.lineTo(radius * 1.76, radius * 0.44);
       c.closePath();
       c.fill();
     }
@@ -3273,46 +3312,45 @@
       <text x="210" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(-52 210 122)">weak to</text>
       <text x="110" y="122" text-anchor="middle" dominant-baseline="middle" fill="#fde047" font-size="12.5" font-weight="800" transform="rotate(52 110 122)">weak to</text>
 
-      <!-- TOP-LEFT: Cavalry (3) -->
+      <!-- TOP-LEFT: Cavalry (3) — sculpted chestnut horse + armored knight -->
       <g transform="translate(72, 54)">
         <circle r="28" fill="rgba(234, 179, 8, 0.16)" stroke="#facc15" stroke-width="2"/>
-        <g transform="rotate(-25) scale(1.15)">
-          <path d="M -12,0 Q -17,-2.5 -19,1.8" fill="none" stroke="#cbd5e1" stroke-width="2.8" stroke-linecap="round"/>
-          <ellipse rx="12.5" ry="6.8" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
-          <ellipse cx="12.5" cy="0" rx="5.6" ry="3.5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.3"/>
-          <polygon points="8,-3 10.5,-6 12,-2.2" fill="#e2e8f0" stroke="#0f172a" stroke-width="0.7"/>
-          <polygon points="8,3 10.5,6 12,2.2" fill="#e2e8f0" stroke="#0f172a" stroke-width="0.7"/>
-          <ellipse cx="-1" cy="0" rx="7" ry="6.6" fill="#facc15" stroke="#0f172a" stroke-width="1.3"/>
-          <circle cx="-1" cy="0" r="4.1" fill="#38bdf8" stroke="#0f172a" stroke-width="1.1"/>
-          <line x1="-1" y1="4.8" x2="20" y2="2" stroke="#ffffff" stroke-width="2.4"/>
+        <g transform="translate(-2, 1) rotate(-28) scale(1.05)">
+          <path d="M -12,0 Q -18,-3 -20,2" fill="none" stroke="#451a03" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M -12,0 C -12,-7 -5,-7.5 1,-6 C 5,-5 8,-6.5 11,-5 C 14,-3.5 18,-2.5 19,0 C 18,2.5 14,3.5 11,5 C 8,6.5 5,5 1,6 C -5,7.5 -12,7 -12,0 Z" fill="#c2783a" stroke="#0f172a" stroke-width="1.5"/>
+          <polygon points="10,-4.5 13,-7.5 14.5,-3" fill="#9a5b25" stroke="#0f172a" stroke-width="0.9"/>
+          <polygon points="10,4.5 13,7.5 14.5,3" fill="#9a5b25" stroke="#0f172a" stroke-width="0.9"/>
+          <line x1="12" y1="0" x2="17.5" y2="0" stroke="#fef3c7" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="-6" y="-6.2" width="9" height="12.4" rx="4" fill="#facc15" stroke="#0f172a" stroke-width="1.2"/>
+          <circle cx="-1.5" cy="0" r="4.2" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.2"/>
+          <line x1="-1" y1="5.5" x2="21" y2="3" stroke="#d97706" stroke-width="2.2"/>
+          <polygon points="24,2.6 19,0.8 19.3,4.6" fill="#f8fafc"/>
         </g>
         <text y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
 
-      <!-- TOP-RIGHT: Pikemen (1) -->
+      <!-- TOP-RIGHT: Pikemen (1) — armored soldier + kite shield + oak pike -->
       <g transform="translate(248, 54)">
         <circle r="28" fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="2"/>
-        <g transform="rotate(-35) scale(1.25)">
-          <line x1="-6" y1="4" x2="21" y2="4" stroke="#e2e8f0" stroke-width="2.4"/>
-          <polygon points="26,4 20,1.5 20,6.5" fill="#ffffff"/>
-          <circle r="9" fill="#38bdf8" stroke="#0f172a" stroke-width="1.6"/>
-          <path d="M 3,-6.5 A 5.2,5.2 0 0,1 3,3 Z" fill="#e0f2fe"/>
+        <g transform="translate(-4, 2) rotate(-32) scale(1.2)">
+          <line x1="-8" y1="5" x2="17" y2="5" stroke="#b45309" stroke-width="2.3"/>
+          <polygon points="22,5 15.5,2.2 15.5,7.8" fill="#f8fafc" stroke="#0f172a" stroke-width="0.8"/>
+          <rect x="-5" y="-8" width="9" height="16" rx="4.5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.4"/>
+          <circle cx="-0.5" cy="0" r="4.8" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.3"/>
+          <path d="M 3,-9 L 10,-6 L 9,-1 L 3,0 Z" fill="#0284c7" stroke="#e2e8f0" stroke-width="1.3"/>
         </g>
         <text y="42" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">Pikemen [1]</text>
       </g>
 
-      <!-- BOTTOM-CENTER: Archers (2) -->
+      <!-- BOTTOM-CENTER: Archers (2) — hooded ranger + clean wooden bow -->
       <g transform="translate(160, 168)">
         <circle r="28" fill="rgba(34, 197, 94, 0.16)" stroke="#22c55e" stroke-width="2"/>
-        <g transform="rotate(-25) scale(1.3)">
-          <rect x="-9.5" y="-5.8" width="4.4" height="7.5" rx="1.2" fill="#92400e" stroke="#0f172a" stroke-width="1"/>
-          <line x1="-8.2" y1="-5.8" x2="-9.8" y2="-8.8" stroke="#ffffff" stroke-width="1.3"/>
-          <line x1="-6.6" y1="-5.8" x2="-7.2" y2="-9" stroke="#fde047" stroke-width="1.3"/>
-          <ellipse cx="-1" cy="0" rx="5.8" ry="7.6" fill="#22c55e" stroke="#0f172a" stroke-width="1.5"/>
-          <circle cx="0.6" cy="0" r="4.3" fill="#bbf7d0" stroke="#0f172a" stroke-width="1.1"/>
-          <path d="M 6.5,-8.6 Q 13.5,0 6.5,8.6" fill="none" stroke="#fde047" stroke-width="2.7"/>
-          <line x1="6.5" y1="-8.2" x2="6.5" y2="8.2" stroke="#ffffff" stroke-width="1.1"/>
-          <line x1="2.8" y1="0" x2="14" y2="0" stroke="#ffffff" stroke-width="1.5"/>
+        <g transform="translate(-2, 1) rotate(-28) scale(1.25)">
+          <rect x="-6" y="-8.5" width="9" height="17" rx="4.5" fill="#16a34a" stroke="#0f172a" stroke-width="1.4"/>
+          <path d="M -8,0 Q -3,-5.5 3.5,-4 Q 6.5,0 3.5,4 Q -3,5.5 -8,0 Z" fill="#4ade80" stroke="#0f172a" stroke-width="1.2"/>
+          <line x1="6.5" y1="-9.5" x2="6.5" y2="9.5" stroke="#e2e8f0" stroke-width="1"/>
+          <path d="M 6.5,-9.5 Q 14.5,0 6.5,9.5" fill="none" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="2" y1="0" x2="15" y2="0" stroke="#fef08a" stroke-width="1.6"/>
         </g>
         <text y="42" text-anchor="middle" fill="#86efac" font-size="12" font-weight="800">Archers [2]</text>
       </g>
