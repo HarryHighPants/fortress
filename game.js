@@ -2500,14 +2500,27 @@
     const teamHighlight = hitFlash > 0 ? '#ffffff' : team === 'player' ? spec.playerAccent : spec.enemyAccent;
 
     if (type === 'melee') {
-      // PIKEMAN: Team-colored soldier circle + ONE iconic extra-long silver-grey pike held along the right side
+      // PIKEMAN: Team-colored soldier circle first, with extra-long silver-grey pike layered ON TOP starting at their right side
+      c.fillStyle = teamFill;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
+      c.fillStyle = teamHighlight;
+      c.beginPath();
+      c.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
+      c.fill();
+
       const tipX = radius + 25;
-      const pikeY = radius * 0.92;
+      const pikeY = radius * 0.85;
       c.strokeStyle = '#cbd5e1';
       c.lineWidth = 2.6;
       c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(-radius * 1.15, pikeY);
+      c.moveTo(0, pikeY);
       c.lineTo(tipX - 5, pikeY);
       c.stroke();
 
@@ -2521,19 +2534,6 @@
       c.closePath();
       c.fill();
       c.stroke();
-
-      c.fillStyle = teamFill;
-      c.strokeStyle = '#0f172a';
-      c.lineWidth = 1.8;
-      c.beginPath();
-      c.arc(0, 0, radius, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-
-      c.fillStyle = teamHighlight;
-      c.beginPath();
-      c.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
-      c.fill();
     } else if (type === 'ranged') {
       // ARCHER: Sleek team-colored chevron body + ONE iconic bold curved white bow
       c.strokeStyle = 'rgba(203, 213, 225, 0.85)';
