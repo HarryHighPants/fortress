@@ -119,7 +119,7 @@
     },
     {
       id: 'archer_power',
-      icon: '🏹',
+      icon: '🎯',
       name: 'Bodkin Arrows',
       desc: 'Archers gain +25% damage and +28 attack range.',
       apply: (m) => {
@@ -129,7 +129,7 @@
     },
     {
       id: 'cavalry_power',
-      icon: '🐎',
+      icon: '🌾',
       name: 'Heavy Barding',
       desc: 'Cavalry gains +25% damage and +30 max HP.',
       apply: (m) => {
@@ -139,7 +139,7 @@
     },
     {
       id: 'counter_mastery',
-      icon: '⚔️',
+      icon: '🗺️',
       name: 'Master Tactician',
       desc: 'Counter-matchup damage bonus increases by +0.6×.',
       apply: (m) => {
@@ -148,7 +148,7 @@
     },
     {
       id: 'swift_muster',
-      icon: '⏱️',
+      icon: '⚒️',
       name: 'Swift Muster',
       desc: 'All troops train 18% faster at the barracks.',
       apply: (m) => {
@@ -166,7 +166,7 @@
     },
     {
       id: 'volley_drills',
-      icon: '📯',
+      icon: '⚔️',
       name: 'Relentless Drills',
       desc: 'All friendly troops attack 16% faster.',
       apply: (m) => {
@@ -175,7 +175,7 @@
     },
     {
       id: 'castle_repair',
-      icon: '🏰',
+      icon: '🧱',
       name: 'Stonework & Repair',
       desc: 'Repair Castle for +120 HP and gain +40 max HP.',
       apply: () => {
@@ -195,7 +195,7 @@
     },
     {
       id: 'quartermaster',
-      icon: '🎒',
+      icon: '📦',
       name: 'Quartermaster',
       desc: 'Returning surviving troops refund +20% more of their cost.',
       apply: (m) => {
@@ -1942,42 +1942,39 @@
       });
     }
 
-    // 2. Relentless Drills — Wooden melee training dummy (WNW)
+    // 2. Relentless Drills (⚔️) — Crossed steel swords on training stand (WNW)
     if (activePerks.volley_drills) {
       placeAt(Math.PI + 0.35, () => {
-        ctx.strokeStyle = '#92400e';
-        ctx.lineWidth = 2.6;
+        // Wooden stand base
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-6, 4, 12, 3.5);
+        // Crossed steel blades
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.lineTo(0, 8);
-        ctx.moveTo(-6, -1);
-        ctx.lineTo(6, -1);
+        ctx.moveTo(-6, 4);
+        ctx.lineTo(6, -8);
+        ctx.moveTo(6, 4);
+        ctx.lineTo(-6, -8);
         ctx.stroke();
-
-        ctx.fillStyle = '#eab308';
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.1;
+        // Golden crossguards
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, -1, 3.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#cbd5e1';
-        ctx.beginPath();
-        ctx.arc(0, -6.5, 2.9, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(-7, 1);
+        ctx.lineTo(-3, 5);
+        ctx.moveTo(7, 1);
+        ctx.lineTo(3, 5);
         ctx.stroke();
       });
     }
 
-    // 3. Sharpened Spears — Wooden weapon rack holding gleaming spears (NNE)
+    // 3. Sharpened Spears (🛡️) — Shield & spear weapon rack (NNE)
     if (activePerks.melee_power) {
       placeAt(-1.05, () => {
-        // Wooden rack bar
         ctx.fillStyle = '#78350f';
         ctx.fillRect(-8, 1, 16, 4);
-        // 3 upright spears with silver tips
-        [-5, 0, 5].forEach((sx) => {
+        [-5, 5].forEach((sx) => {
           ctx.strokeStyle = '#b45309';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
@@ -1992,6 +1989,20 @@
           ctx.closePath();
           ctx.fill();
         });
+        // Blue & silver kite shield mounted center
+        ctx.fillStyle = '#3b82f6';
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(5, -3);
+        ctx.lineTo(4, 3);
+        ctx.lineTo(0, 7);
+        ctx.lineTo(-4, 3);
+        ctx.lineTo(-5, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       });
     }
 
