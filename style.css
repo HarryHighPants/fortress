@@ -45,7 +45,7 @@ body {
   touch-action: none;
 }
 
-/* Minimal Top HUD */
+/* Minimal Top HUD — sits above overlays so active perks stay visible while picking a new perk */
 #top-hud {
   position: absolute;
   top: 12px;
@@ -55,7 +55,7 @@ body {
   align-items: center;
   justify-content: space-between;
   pointer-events: none;
-  z-index: 10;
+  z-index: 30;
 }
 
 .hud-group {
@@ -185,6 +185,28 @@ body {
   color: #cbd5e1;
 }
 
+/* Subtle In-Game Counter Triangle Reminder (Bottom-Left) */
+.ingame-triangle {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  width: 118px;
+  background: rgba(15, 23, 42, 0.36);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  backdrop-filter: blur(5px);
+  border-radius: 14px;
+  padding: 5px;
+  opacity: 0.78;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.mini-tri-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 /* Overlays */
 .overlay {
   position: absolute;
@@ -253,13 +275,17 @@ body {
   margin-bottom: 20px;
 }
 
-/* Landing Screen RPS Hero */
+/* Landing & Pause Screen Counter Triangle */
 .rps-hero {
   background: rgba(30, 41, 59, 0.72);
   border: 1px solid rgba(251, 191, 36, 0.28);
   border-radius: 16px;
-  padding: 18px 16px;
+  padding: 14px 16px 12px;
   margin-bottom: 18px;
+}
+
+.rps-hero.pause-tri {
+  margin-bottom: 20px;
 }
 
 .rps-hero-title {
@@ -267,75 +293,19 @@ body {
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--accent-gold);
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
-.rps-rows {
+.tri-slot {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.rps-row {
-  display: grid;
-  grid-template-columns: 120px 68px 120px;
-  align-items: center;
-  justify-items: center;
-  gap: 8px;
-}
-
-.rps-node {
-  width: 100%;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  font-weight: 800;
-  font-size: 13px;
 }
 
-.rps-node.melee {
-  background: rgba(56, 189, 248, 0.18);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #7dd3fc;
-}
-
-.rps-node.cavalry {
-  background: rgba(251, 191, 36, 0.18);
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  color: #fde047;
-}
-
-.rps-node.ranged {
-  background: rgba(74, 222, 128, 0.18);
-  border: 1px solid rgba(74, 222, 128, 0.4);
-  color: #86efac;
-}
-
-.rps-emoji {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.rps-beat {
-  font-size: 11px;
-  font-weight: 800;
-  color: #94a3b8;
-  text-transform: uppercase;
-}
-
-.rps-bonus-pill {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 800;
-  color: #fef08a;
-  background: rgba(251, 191, 36, 0.14);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  padding: 5px 14px;
-  border-radius: 999px;
+.large-tri-svg {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  display: block;
 }
 
 .start-highlights {
@@ -435,6 +405,11 @@ body {
   grid-template-columns: repeat(3, 1fr);
   gap: 14px;
   margin-top: 8px;
+}
+
+.perk-grid.perk-locked .perk-btn {
+  pointer-events: none;
+  opacity: 0.65;
 }
 
 .perk-btn {

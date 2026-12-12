@@ -7,10 +7,10 @@
   const UNIT_TYPES = {
     melee: {
       id: 'melee',
-      name: 'Melee',
+      name: 'Pikemen',
       icon: '🛡️',
       cost: 10,
-      trainTime: 0.6,
+      trainTime: 0.46,
       hp: 125,
       speed: 32,
       damage: 18,
@@ -20,6 +20,8 @@
       bounty: 3,
       beats: 'cavalry',
       losesTo: 'ranged',
+      counteredByKey: '2',
+      counteredByName: 'Archers',
       counteredByIcon: '🏹',
       playerColor: '#3b82f6',
       playerAccent: '#bae6fd',
@@ -31,7 +33,7 @@
       name: 'Archers',
       icon: '🏹',
       cost: 12,
-      trainTime: 0.72,
+      trainTime: 0.56,
       hp: 78,
       speed: 28,
       damage: 15,
@@ -41,6 +43,8 @@
       bounty: 3,
       beats: 'melee',
       losesTo: 'cavalry',
+      counteredByKey: '3',
+      counteredByName: 'Cavalry',
       counteredByIcon: '🐎',
       playerColor: '#10b981',
       playerAccent: '#a7f3d0',
@@ -52,7 +56,7 @@
       name: 'Cavalry',
       icon: '🐎',
       cost: 15,
-      trainTime: 0.9,
+      trainTime: 0.7,
       hp: 112,
       speed: 58,
       damage: 22,
@@ -62,6 +66,8 @@
       bounty: 4,
       beats: 'ranged',
       losesTo: 'melee',
+      counteredByKey: '1',
+      counteredByName: 'Pikemen',
       counteredByIcon: '🛡️',
       playerColor: '#eab308',
       playerAccent: '#fef08a',
@@ -519,6 +525,7 @@
   const btnSound = document.getElementById('btn-sound');
   const btnPause = document.getElementById('btn-pause');
   const perkBarEl = document.getElementById('perk-bar');
+  const ingameTriangle = document.getElementById('ingame-triangle');
   const overlay = document.getElementById('overlay');
   const startCard = document.getElementById('start-card');
   const gameoverCard = document.getElementById('gameover-card');
@@ -551,7 +558,11 @@
   let centerY = height / 2;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   const MIN_WORLD_SPAN = 580;
+  const MAX_WORLD_W = 1360;
+  const MAX_WORLD_H = 880;
   let combatRingRadius = 270;
+  const WAVE_REGEN_HP = 40;
+  let perkUnlockTimer = null;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
   let time = 0;
@@ -648,8 +659,10 @@
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(1, rect.width || window.innerWidth);
     const cssH = Math.max(1, rect.height || window.innerHeight);
-    // Automatically zoom out on narrow/mobile screens so enemies always spawn at a fair distance
-    viewScale = Math.min(1, cssW / MIN_WORLD_SPAN, cssH / MIN_WORLD_SPAN);
+    // Zoom out on small/mobile screens AND cap max logical size on 4K/ultrawide displays
+    const scaleDown = Math.min(1, cssW / MIN_WORLD_SPAN, cssH / MIN_WORLD_SPAN);
+    const scaleUp = Math.max(1, cssW / MAX_WORLD_W, cssH / MAX_WORLD_H);
+    viewScale = scaleDown < 1 ? scaleDown : scaleUp;
     width = cssW / viewScale;
     height = cssH / viewScale;
     centerX = width / 2;
@@ -1101,7 +1114,25 @@
 
       const clearBonus = 15 + wave * 3;
       gold += clearBonus;
-      addFloatingText(centerX, centerY - CASTLE_RADIUS - 22, `Wave ${wave} Cleared! +${clearBonus}g`, '#4ade80', 15);
+      // Gentle castle HP regeneration between rounds
+      if (castle.hp < castle.maxHp) {
+        const healed = Math.min(WAVE_REGEN_HP, castle.maxHp - castle.hp);
+        castle.hp += healed;
+        for (let p = 0; p < 10; p++) {
+          const a = Math.random() * Math.PI * 2;
+          particles.push({
+            x: centerX + Math.cos(a) * (CASTLE_RADIUS - 6),
+            y: centerY + Math.sin(a) * (CASTLE_RADIUS - 6),
+            vx: Math.cos(a) * 18,
+            vy: -20 - Math.random() * 18,
+            life: 0.7,
+            maxLife: 0.7,
+            size: 3.2,
+            color: '#4ade80',
+          });
+        }
+      }
+      addFloatingText(centerX, centerY - CASTLE_RADIUS - 22, `Wave ${wave} Cleared!`, '#4ade80', 15);
 
       // Excess surviving troops march back to castle for a small refund
       waveState = 'returning';
@@ -1502,17 +1533,17 @@
   function openPerkPicker() {
     state = 'perk';
     perkWaveBadge.textContent = `WAVE ${wave} CLEARED`;
-    if (waveSurvivorsReturned > 0) {
-      perkSubtitle.textContent = `${waveSurvivorsReturned} surviving troop${waveSurvivorsReturned === 1 ? '' : 's'} returned to the keep (+${waveRefundTotal}g refunded). Pick 1 perk for Wave ${wave + 1}!`;
-    } else {
-      perkSubtitle.textContent = `Pick 1 perk before Wave ${wave + 1} begins!`;
-    }
+    perkSubtitle.textContent = `Pick 1 upgrade before Wave ${wave + 1} begins!`;
 
     // Pick 3 random distinct perks
     const shuffled = [...PERK_POOL].sort(() => Math.random() - 0.5);
     const choices = shuffled.slice(0, 3);
 
+    // Brief input blocker prevents accidental clicks the instant the perk screen appears
+    if (perkUnlockTimer) clearTimeout(perkUnlockTimer);
+    perkChoicesEl.classList.add('perk-locked');
     perkChoicesEl.innerHTML = '';
+
     choices.forEach((perk) => {
       const btn = document.createElement('button');
       btn.className = 'perk-btn';
@@ -1522,6 +1553,7 @@
         <span class="perk-desc">${perk.desc}</span>
       `;
       btn.addEventListener('click', () => {
+        if (perkChoicesEl.classList.contains('perk-locked')) return;
         perk.apply(mods);
         activePerks[perk.id] = (activePerks[perk.id] || 0) + 1;
         renderPerkBar();
@@ -1534,6 +1566,11 @@
       });
       perkChoicesEl.appendChild(btn);
     });
+
+    perkUnlockTimer = setTimeout(() => {
+      perkChoicesEl.classList.remove('perk-locked');
+      perkUnlockTimer = null;
+    }, 650);
 
     startCard.classList.add('hidden');
     pauseCard.classList.add('hidden');
@@ -2313,12 +2350,22 @@
       const fill = u.hitFlash > 0 ? '#ffffff' : baseColor;
 
       if (u.type === 'melee') {
-        ctx.strokeStyle = '#e2e8f0';
+        // Pikeman: long spear shaft + gleaming spearhead tip
+        const spearTip = u.radius + 17;
+        ctx.strokeStyle = '#d6d3d1';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(-4, 4);
-        ctx.lineTo(u.radius + 9, 4);
+        ctx.moveTo(-6, 4);
+        ctx.lineTo(spearTip - 4, 4);
         ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(spearTip + 2, 4);
+        ctx.lineTo(spearTip - 5, 1.5);
+        ctx.lineTo(spearTip - 5, 6.5);
+        ctx.closePath();
+        ctx.fill();
 
         ctx.fillStyle = fill;
         ctx.strokeStyle = '#0f172a';
@@ -2472,6 +2519,23 @@
       ctx.font = '800 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillText(`${Math.ceil(sp.timer)}s`, 0, 18);
 
+      // Wave 1 friendly counter helper pill (teaches what counter to play!)
+      if (wave === 1) {
+        const helperText = `Counter: [${spec.counteredByKey}] ${spec.counteredByIcon}`;
+        const pillY = wy > height - 90 ? -r - 16 : r + 14;
+        ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+        const tw = ctx.measureText(helperText).width + 14;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2, pillY - 9, tw, 18, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(helperText, 0, pillY + 0.5);
+      }
+
       ctx.restore();
     }
   }
@@ -2529,6 +2593,7 @@
     selectUnit('melee');
 
     state = 'playing';
+    ingameTriangle.classList.remove('hidden');
     overlay.classList.add('hidden');
     startCard.classList.add('hidden');
     gameoverCard.classList.add('hidden');
@@ -2686,6 +2751,64 @@
     render();
     requestAnimationFrame(loop);
   }
+
+  // Populate the large visual Counter Triangle SVG in both the Start and Pause screens (unique marker IDs so hidden cards never break arrowheads)
+  function buildLargeTriangleSvg(markerId) {
+    return `
+    <svg viewBox="0 0 320 228" class="large-tri-svg" aria-label="Pikemen beat Cavalry, Cavalry beat Archers, Archers beat Pikemen">
+      <defs>
+        <marker id="${markerId}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#fbbf24"/>
+        </marker>
+      </defs>
+
+      <!-- Clockwise curved arrows -->
+      <path d="M 196 58 Q 232 88 242 132" fill="none" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+      <path d="M 206 184 Q 160 202 114 184" fill="none" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+      <path d="M 78 132 Q 88 88 124 58" fill="none" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+
+      <text x="234" y="92" fill="#fde047" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(34 234 92)">BEATS</text>
+      <text x="160" y="206" fill="#fde047" font-size="10.5" font-weight="800" text-anchor="middle">BEATS</text>
+      <text x="86" y="92" fill="#fde047" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(-34 86 92)">BEATS</text>
+
+      <!-- TOP: Pikemen (1) — exact canvas unit art -->
+      <g transform="translate(160, 46)">
+        <circle r="28" fill="rgba(59, 130, 246, 0.16)" stroke="#3b82f6" stroke-width="2"/>
+        <g transform="rotate(-35) scale(1.25)">
+          <line x1="-6" y1="4" x2="21" y2="4" stroke="#d6d3d1" stroke-width="2.2"/>
+          <polygon points="26,4 20,1.5 20,6.5" fill="#f8fafc"/>
+          <circle r="9" fill="#3b82f6" stroke="#0f172a" stroke-width="1.6"/>
+          <path d="M 3,-6.5 A 5.2,5.2 0 0,1 3,3 Z" fill="#bae6fd"/>
+        </g>
+        <text y="42" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">Pikemen [1]</text>
+      </g>
+
+      <!-- BOTTOM-RIGHT: Cavalry (3) — exact canvas unit art -->
+      <g transform="translate(248, 172)">
+        <circle r="28" fill="rgba(234, 179, 8, 0.16)" stroke="#eab308" stroke-width="2"/>
+        <g transform="rotate(-25) scale(1.2)">
+          <ellipse rx="13" ry="8" fill="#eab308" stroke="#0f172a" stroke-width="1.6"/>
+          <circle cx="-1" cy="0" r="5" fill="#fef08a"/>
+          <line x1="0" y1="4" x2="20" y2="2" stroke="#f8fafc" stroke-width="2.2"/>
+        </g>
+        <text y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="800">Cavalry [3]</text>
+      </g>
+
+      <!-- BOTTOM-LEFT: Archers (2) — exact canvas unit art -->
+      <g transform="translate(72, 172)">
+        <circle r="28" fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="2"/>
+        <g transform="rotate(-25) scale(1.3)">
+          <polygon points="9,0 -7.5,-7.5 -4,0 -7.5,7.5" fill="#10b981" stroke="#0f172a" stroke-width="1.5"/>
+          <path d="M 7,-6.5 A 8,8 0 0,1 7,6.5" fill="none" stroke="#fde68a" stroke-width="2"/>
+        </g>
+        <text y="42" text-anchor="middle" fill="#86efac" font-size="12" font-weight="800">Archers [2]</text>
+      </g>
+    </svg>
+    `;
+  }
+  document.querySelectorAll('.tri-slot[data-triangle="large"]').forEach((el, idx) => {
+    el.innerHTML = buildLargeTriangleSvg(`arr-lg-${idx}`);
+  });
 
   updateHUD();
   requestAnimationFrame(loop);
