@@ -3077,27 +3077,23 @@
     requestAnimationFrame(loop);
   }
 
-  // Populate the large visual Counter Triangle SVG in both the Start and Pause screens (unique marker IDs so hidden cards never break arrowheads)
+  // Populate the large visual Counter Triangle SVG in both the Start and Pause screens (Archers at bottom-center, simple straight arrows)
   function buildLargeTriangleSvg(markerId) {
     return `
-    <svg viewBox="0 0 320 228" class="large-tri-svg" aria-label="Pikemen beat Cavalry, Cavalry beat Archers, Archers beat Pikemen">
+    <svg viewBox="0 0 320 226" class="large-tri-svg" aria-label="Pikemen beat Cavalry, Cavalry beat Archers, Archers beat Pikemen">
       <defs>
-        <marker id="${markerId}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <marker id="${markerId}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
           <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#fbbf24"/>
         </marker>
       </defs>
 
-      <!-- Clockwise curved arrows -->
-      <path d="M 196 58 Q 232 88 242 132" fill="none" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
-      <path d="M 206 184 Q 160 202 114 184" fill="none" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
-      <path d="M 78 132 Q 88 88 124 58" fill="none" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+      <!-- Simple straight clockwise arrows: Pikemen (TL) -> Cavalry (TR) -> Archers (Bottom-Center) -> Pikemen -->
+      <line x1="112" y1="54" x2="206" y2="54" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+      <line x1="226" y1="88" x2="184" y2="144" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
+      <line x1="136" y1="144" x2="94" y2="88" stroke="#fbbf24" stroke-width="2.6" marker-end="url(#${markerId})"/>
 
-      <text x="234" y="92" fill="#fde047" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(34 234 92)">BEATS</text>
-      <text x="160" y="206" fill="#fde047" font-size="10.5" font-weight="800" text-anchor="middle">BEATS</text>
-      <text x="86" y="92" fill="#fde047" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(-34 86 92)">BEATS</text>
-
-      <!-- TOP: Pikemen (1) — exact canvas unit art -->
-      <g transform="translate(160, 46)">
+      <!-- TOP-LEFT: Pikemen (1) -->
+      <g transform="translate(72, 54)">
         <circle r="28" fill="rgba(59, 130, 246, 0.16)" stroke="#3b82f6" stroke-width="2"/>
         <g transform="rotate(-35) scale(1.25)">
           <line x1="-6" y1="4" x2="21" y2="4" stroke="#d6d3d1" stroke-width="2.2"/>
@@ -3108,8 +3104,8 @@
         <text y="42" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">Pikemen [1]</text>
       </g>
 
-      <!-- BOTTOM-RIGHT: Cavalry (3) — upgraded horse + rider art -->
-      <g transform="translate(248, 172)">
+      <!-- TOP-RIGHT: Cavalry (3) -->
+      <g transform="translate(248, 54)">
         <circle r="28" fill="rgba(234, 179, 8, 0.16)" stroke="#eab308" stroke-width="2"/>
         <g transform="rotate(-25) scale(1.15)">
           <path d="M -12,0 Q -17,-2.5 -19,1.8" fill="none" stroke="#451a03" stroke-width="2.6" stroke-linecap="round"/>
@@ -3124,8 +3120,8 @@
         <text y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="800">Cavalry [3]</text>
       </g>
 
-      <!-- BOTTOM-LEFT: Archers (2) — upgraded hooded archer + quiver + bow art -->
-      <g transform="translate(72, 172)">
+      <!-- BOTTOM-CENTER: Archers (2) -->
+      <g transform="translate(160, 168)">
         <circle r="28" fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="2"/>
         <g transform="rotate(-25) scale(1.3)">
           <rect x="-9.5" y="-5.8" width="4.4" height="7.5" rx="1.2" fill="#78350f" stroke="#0f172a" stroke-width="1"/>
