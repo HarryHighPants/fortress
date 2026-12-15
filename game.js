@@ -10,7 +10,7 @@
       name: 'Pikemen',
       icon: '🛡️',
       cost: 1,
-      buildTime: 0.65,
+      buildTime: 1.3,
       hp: 125,
       speed: 32,
       damage: 18,
@@ -36,7 +36,7 @@
       name: 'Archers',
       icon: '🏹',
       cost: 1,
-      buildTime: 0.75,
+      buildTime: 1.5,
       hp: 78,
       speed: 28,
       damage: 15,
@@ -62,7 +62,7 @@
       name: 'Cavalry',
       icon: '🐎',
       cost: 1,
-      buildTime: 0.95,
+      buildTime: 1.9,
       hp: 112,
       speed: 58,
       damage: 22,
@@ -91,6 +91,7 @@
   const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
   const MAX_WAVES = 10;
   const STARTING_GOLD = 6;
+  const PERK_REROLL_COST = 10;
   const CASTLE_RADIUS = 72;
   const CASTLE_MAX_HP = 500;
 
@@ -128,7 +129,8 @@
     war_drums: 1.35,
     quartermaster: 2.25,
     volley_drills: Math.PI,
-    swift_muster: -2.25,
+    forged_armor: -2.25,
+    swift_muster: 1.8,
     melee_power: -1.35,
     castle_repair: -0.9,
     tax_collectors: 1.8,
@@ -193,12 +195,21 @@
       },
     },
     {
-      id: 'swift_muster',
+      id: 'forged_armor',
       icon: '⚒️',
       name: 'Forged Armor',
-      desc: 'All friendly troops gain +20% max HP.',
+      desc: 'All friendly troops gain +15% max HP.',
       apply: (m) => {
-        m.globalHpMult *= 1.2;
+        m.globalHpMult *= 1.15;
+      },
+    },
+    {
+      id: 'swift_muster',
+      icon: '⏳',
+      name: 'Swift Muster',
+      desc: 'All troops muster 25% faster at the keep.',
+      apply: (m) => {
+        m.buildTimeMult *= 0.75;
       },
     },
     {
@@ -762,6 +773,7 @@
   const perkSubtitle = document.getElementById('perk-subtitle');
   const perkTipEl = document.getElementById('perk-tip');
   const perkChoicesEl = document.getElementById('perk-choices');
+  const perkRerollBtn = document.getElementById('btn-perk-reroll');
   const pauseCard = document.getElementById('pause-card');
   const btnStart = document.getElementById('btn-start');
   const btnRestart = document.getElementById('btn-restart');
@@ -826,6 +838,7 @@
       counterBonus: 0,
       speedMult: 1,
       attackCooldownMult: 1,
+      buildTimeMult: 1,
       bountyMult: 1,
       refundRate: 0.25,
     };
@@ -833,6 +846,7 @@
 
   let mods = createDefaultMods();
   let activePerks = {}; // { perkId: count }
+  let perkChoices = [];
 
   let units = [];
   let projectiles = [];
@@ -948,6 +962,8 @@
     sfx.playWaveHorn();
 
     const squadCount = Math.min(3 + Math.floor(wave * 0.8), 10);
+    const enemyCountScale = 1 + Math.max(0, wave - 4) * (0.2 / (MAX_WAVES - 4));
+    const bossCount = getBossCountForWave(wave);
     const baseAngle = Math.random() * Math.PI * 2;
 
     for (let i = 0; i < squadCount; i++) {
@@ -967,11 +983,11 @@
       }
 
       const baseSize = type === 'cavalry' ? 3 : 4;
-      const count = Math.round(baseSize + wave * 0.8 + Math.random() * 2);
+      const count = Math.round((baseSize + wave * 0.8 + Math.random() * 2) * enemyCountScale);
       // Generous early warning lead time + staggered flanks for tactical planning
       const stagger = Math.max(2.2, 4.4 - wave * 0.22);
       const delay = EARLY_WARNING_LEAD + i * stagger;
-      const isBoss = (wave >= 4 && i === squadCount - 1) || (wave === MAX_WAVES && i >= squadCount - 2);
+      const isBoss = i >= squadCount - bossCount;
 
       pendingSpawns.push({
         angle,
@@ -983,6 +999,13 @@
         alerted: false,
       });
     }
+  }
+
+  function getBossCountForWave(waveNum) {
+    if (waveNum === MAX_WAVES) return 3;
+    if (waveNum === MAX_WAVES - 1) return 2;
+    if (waveNum >= 4) return 1;
+    return 0;
   }
 
   function getEdgePointForAngle(angle, padX = 30, padY = 30) {
@@ -1157,7 +1180,7 @@
     const spreadA = angle + (Math.random() - 0.5) * 0.14;
     const x = centerX + Math.cos(spreadA) * spawnRing;
     const y = centerY + Math.sin(spreadA) * spawnRing;
-    const buildTime = spec.buildTime || 0.7;
+    const buildTime = spec.buildTime * mods.buildTimeMult;
 
     // Immediate feedback: spend 1g, pop -1g, pulse the wall & start an independent muster timer
     pendingMusters.push({
@@ -2109,14 +2132,27 @@
       perkTipEl.classList.add('hidden');
     }
 
-    const shuffled = [...PERK_POOL].sort(() => Math.random() - 0.5);
-    const choices = shuffled.slice(0, 3);
+    renderPerkChoices([]);
+
+    startCard.classList.add('hidden');
+    pauseCard.classList.add('hidden');
+    gameoverCard.classList.add('hidden');
+    victoryCard.classList.add('hidden');
+    perkCard.classList.remove('hidden');
+    overlay.classList.remove('hidden');
+    updateHUD();
+  }
+
+  function renderPerkChoices(excludedPerkIds) {
+    const availablePerks = PERK_POOL.filter((perk) => !excludedPerkIds.includes(perk.id));
+    const shuffled = availablePerks.sort(() => Math.random() - 0.5);
+    perkChoices = shuffled.slice(0, 3);
 
     if (perkUnlockTimer) clearTimeout(perkUnlockTimer);
     perkChoicesEl.classList.add('perk-locked');
     perkChoicesEl.innerHTML = '';
 
-    choices.forEach((perk) => {
+    perkChoices.forEach((perk) => {
       const btn = document.createElement('button');
       btn.className = 'perk-btn';
       btn.innerHTML = `
@@ -2136,13 +2172,14 @@
       perkChoicesEl.classList.remove('perk-locked');
       perkUnlockTimer = null;
     }, 650);
+  }
 
-    startCard.classList.add('hidden');
-    pauseCard.classList.add('hidden');
-    gameoverCard.classList.add('hidden');
-    victoryCard.classList.add('hidden');
-    perkCard.classList.remove('hidden');
-    overlay.classList.remove('hidden');
+  function rerollPerks() {
+    if (state !== 'perk' || gold < PERK_REROLL_COST) return;
+    gold -= PERK_REROLL_COST;
+    sfx.init();
+    sfx.playQueueOrder();
+    renderPerkChoices(perkChoices.map((perk) => perk.id));
     updateHUD();
   }
 
@@ -3165,7 +3202,7 @@
       ctx.beginPath();
       ctx.arc(0, 1.6, 1.1, 0, Math.PI * 2);
       ctx.fill();
-    } else if (perkId === 'swift_muster') {
+    } else if (perkId === 'forged_armor') {
       // Forged Armor — Oak stump base + beveled iron anvil + glowing ember horseshoe
       ctx.fillStyle = '#78350f';
       ctx.strokeStyle = '#451a03';
@@ -3195,6 +3232,41 @@
       ctx.fillStyle = '#fb923c';
       ctx.beginPath();
       ctx.arc(-1, -3.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'swift_muster') {
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-6, -8, 12, 2.4);
+      ctx.strokeRect(-6, -8, 12, 2.4);
+      ctx.fillRect(-6, 5.6, 12, 2.4);
+      ctx.strokeRect(-6, 5.6, 12, 2.4);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -5.6);
+      ctx.lineTo(4.5, -5.6);
+      ctx.lineTo(0.8, 0);
+      ctx.lineTo(4.5, 5.6);
+      ctx.lineTo(-4.5, 5.6);
+      ctx.lineTo(-0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const sandLevel = (time * 0.5) % 1;
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(-3.6 * (1 - sandLevel), -5 + sandLevel * 4.4);
+      ctx.lineTo(3.6 * (1 - sandLevel), -5 + sandLevel * 4.4);
+      ctx.lineTo(0, -0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-3.8, 5);
+      ctx.lineTo(3.8, 5);
+      ctx.lineTo(0, 5 - sandLevel * 3.6);
+      ctx.closePath();
       ctx.fill();
     } else if (perkId === 'war_drums') {
       // War Drums — Pulsing crimson & gold drum with rim lacing & crossed drumsticks
@@ -3391,7 +3463,7 @@
       ctx.beginPath();
       ctx.arc(-10, -4, 1.5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (perkId === 'swift_muster') {
+    } else if (perkId === 'forged_armor') {
       // Charred smithy cinder pad + glowing mini brick forge hearth + quench bucket
       ctx.fillStyle = 'rgba(30, 41, 59, 0.48)';
       ctx.beginPath();
@@ -4077,11 +4149,11 @@
 
   // 6. BLACKSMITH FORGE — Sooty-earth smithy clearing, stone furnace with warm firelight, anvil & quench barrel
   function drawBlacksmithForge() {
-    const angle = PERK_ANGLES.swift_muster;
+    const angle = PERK_ANGLES.forged_armor;
     const baseDist = getCastlePropRadius() + 44;
     const rx = centerX + Math.cos(angle) * baseDist;
     const ry = centerY + Math.sin(angle) * baseDist;
-    const popLeft = perkPopTimers.swift_muster || 0;
+    const popLeft = perkPopTimers.forged_armor || 0;
     const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
 
     drawOrganicGroundBlend(rx, ry, 42, 34, angle + Math.PI / 2, 'rgba(42, 46, 52, 0.5)', 'rgba(54, 62, 50, 0.22)');
@@ -4244,6 +4316,68 @@
     ctx.restore();
   }
 
+  function drawMusterYard() {
+    const angle = PERK_ANGLES.swift_muster;
+    const baseDist = getCastlePropRadius() + 42;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.swift_muster || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 36, 30, angle + Math.PI / 2, 'rgba(146, 120, 82, 0.42)', 'rgba(100, 96, 62, 0.2)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.scale(bounce, bounce);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(-15, -12, 22, 15);
+    ctx.fillStyle = '#7c4a1e';
+    ctx.strokeStyle = '#3b1f0a';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-17, -14, 22, 15);
+    ctx.strokeRect(-17, -14, 22, 15);
+    ctx.strokeStyle = 'rgba(59, 31, 10, 0.55)';
+    ctx.lineWidth = 0.8;
+    for (let plank = -11.5; plank < 5; plank += 5.5) {
+      ctx.beginPath();
+      ctx.moveTo(plank, -14);
+      ctx.lineTo(plank, 1);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#3b1f0a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-17, -6.5);
+    ctx.lineTo(5, -6.5);
+    ctx.stroke();
+
+    const flagWave = Math.sin(time * 4) * 1.4;
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(13, 8);
+    ctx.lineTo(13, -14);
+    ctx.stroke();
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.moveTo(13, -14);
+    ctx.lineTo(21, -11.5 + flagWave);
+    ctx.lineTo(13, -8.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(-4, 9);
+    ctx.scale(0.8, 0.8);
+    drawPerkArt('swift_muster');
+    ctx.restore();
+
+    drawEdgeTufts([[-22, -10], [22, -12], [20, 12], [-20, 13]]);
+    ctx.restore();
+  }
+
   function drawCastlePerkLandscape() {
     // Soft atmospheric opacity so landscape structures sit naturally in the meadow beneath active combat
     ctx.save();
@@ -4253,7 +4387,8 @@
     if (activePerks.war_drums) drawWarDrumStage();
     if (activePerks.quartermaster) drawSupplyDepot();
     if (activePerks.volley_drills) drawSparringArena();
-    if (activePerks.swift_muster) drawBlacksmithForge();
+    if (activePerks.forged_armor) drawBlacksmithForge();
+    if (activePerks.swift_muster) drawMusterYard();
     if (activePerks.melee_power) drawPikeArmory();
     ctx.restore();
   }
@@ -4984,6 +5119,9 @@
     if (perkGoldVal) {
       perkGoldVal.textContent = `${wholeGold} gold`;
     }
+    if (perkRerollBtn) {
+      perkRerollBtn.disabled = gold < PERK_REROLL_COST;
+    }
   }
 
   function selectUnit(type) {
@@ -5238,6 +5376,7 @@
   }
 
   btnPause.addEventListener('click', togglePause);
+  perkRerollBtn.addEventListener('click', rerollPerks);
 
   btnStart.addEventListener('click', () => {
     sfx.init();

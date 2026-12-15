@@ -780,6 +780,21 @@ body {
   box-shadow: 0 10px 24px rgba(251, 191, 36, 0.18);
 }
 
+.perk-reroll-btn {
+  margin-top: 16px;
+  padding: 10px 20px;
+  font-size: 14px;
+}
+
+.perk-reroll-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.perk-reroll-btn:disabled:hover {
+  background: rgba(51, 65, 85, 0.8);
+}
+
 .perk-icon {
   font-size: 32px;
   line-height: 1;
