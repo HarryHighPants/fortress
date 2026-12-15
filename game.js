@@ -852,9 +852,6 @@
   let waveSurvivorsReturned = 0;
   let screenShake = 0;
   let waveBanner = null; // { title, subtitle, life, maxLife }
-  let buildSites = []; // Diegetic between-round construction sites around the castle
-  let buildUnlockAt = 0;
-  let hoveredBuildSiteIdx = -1;
   let perkBuildAnims = []; // { perk, startX, startY, targetX, targetY, angle, t, duration }
   let perkPopTimers = {}; // { perkId: remainingPopSeconds }
   let tutorialPause = null; // { spawn, requiredType, delayTimer, active }
@@ -2101,91 +2098,72 @@
 
   function openPerkPicker() {
     state = 'perk';
+    perkWaveBadge.textContent = `WAVE ${wave} CLEARED`;
+    perkSubtitle.textContent = `Pick 1 upgrade before Wave ${wave + 1} begins!`;
 
-    // Pick 3 random distinct perks and place each construction site in the exact direction its prop builds on the castle
-    const shuffled = [...PERK_POOL].sort(() => Math.random() - 0.5);
-    const choices = shuffled.slice(0, 3);
-    const siteDist = Math.min(combatRingRadius - 52, CASTLE_RADIUS + 118);
-
-    // Start each site at its perk's true prop angle, then gently separate if two happen to be very close
-    const angles = choices.map((p, idx) =>
-      PERK_ANGLES[p.id] !== undefined ? PERK_ANGLES[p.id] : -Math.PI * 0.78 + idx * 2.09
-    );
-    const minSep = 0.78;
-    for (let pass = 0; pass < 4; pass++) {
-      for (let i = 0; i < angles.length; i++) {
-        for (let j = i + 1; j < angles.length; j++) {
-          const diff = Math.atan2(Math.sin(angles[j] - angles[i]), Math.cos(angles[j] - angles[i]));
-          if (Math.abs(diff) < minSep) {
-            const push = (minSep - Math.abs(diff)) * 0.55 * (diff >= 0 ? 1 : -1);
-            angles[i] -= push;
-            angles[j] += push;
-          }
-        }
-      }
+    if (wave === 1) {
+      const refundPct = Math.round(mods.refundRate * 100);
+      perkTipEl.innerHTML = `💡 Survivors refund <strong>${refundPct}%</strong> gold. Don't overspend!`;
+      perkTipEl.classList.remove('hidden');
+    } else {
+      perkTipEl.classList.add('hidden');
     }
 
-    buildSites = choices.map((perk, idx) => {
-      const a = angles[idx];
-      const propAngle = PERK_ANGLES[perk.id] !== undefined ? PERK_ANGLES[perk.id] : a;
-      return {
-        perk,
-        angle: a,
-        propAngle,
-        x: centerX + Math.cos(a) * siteDist,
-        y: centerY + Math.sin(a) * siteDist,
-        r: 36,
-        hover: 0,
-      };
-    });
-    hoveredBuildSiteIdx = -1;
-    buildUnlockAt = time + 0.5;
+    const shuffled = [...PERK_POOL].sort(() => Math.random() - 0.5);
+    const choices = shuffled.slice(0, 3);
 
-    // Keep the battlefield live & visible (no modal overlay!)
-    overlay.classList.add('hidden');
-    perkCard.classList.add('hidden');
+    if (perkUnlockTimer) clearTimeout(perkUnlockTimer);
+    perkChoicesEl.classList.add('perk-locked');
+    perkChoicesEl.innerHTML = '';
+
+    choices.forEach((perk) => {
+      const btn = document.createElement('button');
+      btn.className = 'perk-btn';
+      btn.innerHTML = `
+        <span class="perk-icon">${perk.icon}</span>
+        <span class="perk-name">${perk.name}</span>
+        <span class="perk-desc">${perk.desc}</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (perkChoicesEl.classList.contains('perk-locked')) return;
+        sfx.init();
+        selectPerk(perk);
+      });
+      perkChoicesEl.appendChild(btn);
+    });
+
+    perkUnlockTimer = setTimeout(() => {
+      perkChoicesEl.classList.remove('perk-locked');
+      perkUnlockTimer = null;
+    }, 650);
+
+    startCard.classList.add('hidden');
+    pauseCard.classList.add('hidden');
+    gameoverCard.classList.add('hidden');
+    victoryCard.classList.add('hidden');
+    perkCard.classList.remove('hidden');
+    overlay.classList.remove('hidden');
     updateHUD();
   }
 
-  function selectBuildSite(site) {
-    const perk = site.perk;
-    const propAngle = site.propAngle;
+  function selectPerk(perk) {
     const landing = getPerkLandingPoint(perk.id);
-    const targetX = landing.x;
-    const targetY = landing.y;
 
     sfx.playQueueOrder();
 
-    // Launch timber & gold dust from the construction plot as materials fly inward to the castle
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 28 + Math.random() * 65;
-      particles.push({
-        x: site.x,
-        y: site.y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        life: 0.35 + Math.random() * 0.2,
-        maxLife: 0.55,
-        size: 2.2 + Math.random() * 1.8,
-        color: i % 2 === 0 ? '#fde047' : '#d97706',
-      });
-    }
-
     perkBuildAnims.push({
       perk,
-      startX: site.x,
-      startY: site.y,
-      targetX,
-      targetY,
-      angle: propAngle,
+      startX: centerX,
+      startY: centerY,
+      targetX: landing.x,
+      targetY: landing.y,
+      angle: PERK_ANGLES[perk.id] ?? Math.atan2(landing.y - centerY, landing.x - centerX),
       t: 0,
       duration: 0.52,
     });
 
-    buildSites = [];
-    hoveredBuildSiteIdx = -1;
-    canvas.style.cursor = 'crosshair';
+    perkCard.classList.add('hidden');
+    overlay.classList.add('hidden');
     waveState = 'preparing';
     pendingNextWaveTimer = 0;
     state = 'playing';
@@ -2355,7 +2333,6 @@
     drawProjectiles();
     drawParticles();
     drawSpawnWarnings();
-    drawBuildSites();
     drawPerkBuildAnims();
     drawFloatingTexts();
     drawWaveBanner();
@@ -4885,210 +4862,6 @@
     }
   }
 
-  function drawBuildSites() {
-    if (state !== 'perk' || buildSites.length === 0) return;
-    const unlocked = time >= buildUnlockAt;
-    const siteDist = Math.min(combatRingRadius - 52, CASTLE_RADIUS + 118);
-
-    // Subtle floating prompt at the top of the battlefield
-    ctx.save();
-    const headerY = 66;
-    const headerTitle = `WAVE ${wave} CLEARED — CLICK A 🔨 SITE TO BUILD`;
-    ctx.font = '900 15px -apple-system, BlinkMacSystemFont, sans-serif';
-    const hw = ctx.measureText(headerTitle).width + 34;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(centerX - hw / 2, headerY - 17, hw, 34, 999);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fde047';
-    ctx.fillText(headerTitle, centerX, headerY + 0.5);
-
-    // Compact Wave 1 refund tip right below the header
-    if (wave === 1) {
-      const refundPct = Math.round(mods.refundRate * 100);
-      const tipText = `💡 Survivors refund ${refundPct}% gold — don't overspend`;
-      ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
-      const tw = ctx.measureText(tipText).width + 20;
-      const tipY = headerY + 29;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(centerX - tw / 2, tipY - 10.5, tw, 21, 999);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillText(tipText, centerX, tipY + 0.5);
-    }
-    ctx.restore();
-
-    // Update site positions on resize and draw each diegetic construction plot
-    hoveredBuildSiteIdx = -1;
-    for (let i = 0; i < buildSites.length; i++) {
-      const s = buildSites[i];
-      s.x = centerX + Math.cos(s.angle) * siteDist;
-      s.y = centerY + Math.sin(s.angle) * siteDist;
-      const isHovered = unlocked && mouse.inside && Math.hypot(mouse.x - s.x, mouse.y - s.y) <= s.r + 12;
-      if (isHovered) hoveredBuildSiteIdx = i;
-      s.hover += ((isHovered ? 1 : 0) - s.hover) * 0.22;
-
-      const pulse = 0.65 + 0.35 * Math.sin(time * 5 + i * 1.4);
-      const scale = 1 + s.hover * 0.08;
-
-      ctx.save();
-      ctx.translate(s.x, s.y);
-
-      // Dashed line pointing straight to where this perk will be built (inside the keep or on the meadow!)
-      const landing = getPerkLandingPoint(s.perk.id);
-      const targetX = landing.x;
-      const targetY = landing.y;
-      ctx.save();
-      ctx.strokeStyle = isHovered ? 'rgba(250, 204, 21, 0.72)' : 'rgba(250, 204, 21, 0.24)';
-      ctx.lineWidth = isHovered ? 2.2 : 1.6;
-      ctx.setLineDash([5, 6]);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(targetX - s.x, targetY - s.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (isHovered) {
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(targetX - s.x, targetY - s.y, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      ctx.scale(scale, scale);
-
-      // Ground blueprint dirt pad
-      ctx.fillStyle = isHovered ? 'rgba(30, 41, 59, 0.9)' : 'rgba(15, 23, 42, 0.78)';
-      ctx.strokeStyle = isHovered
-        ? '#fde047'
-        : `rgba(251, 191, 36, ${0.42 + pulse * 0.35})`;
-      ctx.lineWidth = isHovered ? 2.8 : 2;
-      ctx.setLineDash(isHovered ? [] : [7, 5]);
-      ctx.beginPath();
-      ctx.arc(0, 0, s.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 4 little wooden surveyor stakes around the blueprint circle
-      ctx.fillStyle = '#92400e';
-      ctx.strokeStyle = '#451a03';
-      ctx.lineWidth = 1;
-      for (let st = 0; st < 4; st++) {
-        const sa = (st * Math.PI) / 2 + Math.PI / 4;
-        const sx = Math.cos(sa) * (s.r + 2);
-        const sy = Math.sin(sa) * (s.r + 2);
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Crisp custom vector perk artwork inside the plot (zero stretched emojis!)
-      ctx.save();
-      ctx.scale(1.65, 1.65);
-      drawPerkArt(s.perk.id);
-      ctx.restore();
-
-      // Bobbing golden hammer badge on top-right rim
-      const hammerBob = Math.sin(time * 7 + i) * 2.2;
-      ctx.fillStyle = isHovered ? '#fde047' : '#f59e0b';
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(s.r * 0.68, -s.r * 0.68 + hammerBob, 12.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '13px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-      ctx.fillText('🔨', s.r * 0.68, -s.r * 0.68 + hammerBob + 0.5);
-
-      // Crisp name placard underneath the plot
-      ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
-      const nameW = ctx.measureText(s.perk.name).width + 18;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.strokeStyle = isHovered ? '#fde047' : 'rgba(148, 163, 184, 0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(-nameW / 2, s.r + 7, nameW, 22, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = isHovered ? '#fde047' : '#f8fafc';
-      ctx.fillText(s.perk.name, 0, s.r + 18.5);
-
-      ctx.restore();
-    }
-
-    canvas.style.cursor = hoveredBuildSiteIdx >= 0 ? 'pointer' : 'crosshair';
-
-    // Draw rich tooltip above the hovered construction site
-    if (hoveredBuildSiteIdx >= 0) {
-      const s = buildSites[hoveredBuildSiteIdx];
-      ctx.save();
-      const maxW = 240;
-      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
-      const words = s.perk.desc.split(' ');
-      const lines = [];
-      let line = '';
-      for (const word of words) {
-        const test = line ? `${line} ${word}` : word;
-        if (ctx.measureText(test).width > maxW - 24 && line) {
-          lines.push(line);
-          line = word;
-        } else {
-          line = test;
-        }
-      }
-      if (line) lines.push(line);
-
-      const boxH = 26 + lines.length * 16 + 18;
-      const boxW = maxW;
-      let tx = s.x;
-      let ty = s.y - s.r - boxH / 2 - 14;
-      if (ty - boxH / 2 < 16) ty = s.y + s.r + boxH / 2 + 36;
-      tx = Math.max(boxW / 2 + 12, Math.min(width - boxW / 2 - 12, tx));
-
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(tx - boxW / 2, ty - boxH / 2, boxW, boxH, 12);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 13px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(`${s.perk.icon} ${s.perk.name}`, tx, ty - boxH / 2 + 16);
-
-      ctx.font = '600 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = '#e2e8f0';
-      lines.forEach((ln, idx) => {
-        ctx.fillText(ln, tx, ty - boxH / 2 + 34 + idx * 16);
-      });
-
-      ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = '#4ade80';
-      ctx.fillText('Click 🔨 to build', tx, ty + boxH / 2 - 11);
-      ctx.restore();
-    }
-  }
-
   function drawTutorialPauseCallout() {
     if (!tutorialPause || !tutorialPause.active || state !== 'playing') return;
     const sp = tutorialPause.spawn;
@@ -5241,8 +5014,6 @@
     deployPulses = [];
     pendingMusters = [];
     pendingSpawns = [];
-    buildSites = [];
-    hoveredBuildSiteIdx = -1;
     perkBuildAnims = [];
     perkPopTimers = {};
     pendingNextWaveTimer = 0;
@@ -5281,8 +5052,6 @@
     deployPulses = [];
     pendingMusters = [];
     pendingSpawns = [];
-    buildSites = [];
-    hoveredBuildSiteIdx = -1;
     perkBuildAnims = [];
     perkPopTimers = {};
     pendingNextWaveTimer = 0;
@@ -5341,21 +5110,6 @@
   }
 
   function handleFieldPress(clientX, clientY) {
-    if (state === 'perk') {
-      if (time < buildUnlockAt) return;
-      const { x: cx, y: cy } = screenToWorld(clientX, clientY);
-      mouse.x = cx;
-      mouse.y = cy;
-      mouse.inside = true;
-      for (const s of buildSites) {
-        if (Math.hypot(cx - s.x, cy - s.y) <= s.r + 14) {
-          sfx.init();
-          selectBuildSite(s);
-          return;
-        }
-      }
-      return;
-    }
     if (state !== 'playing') return;
     const { x: cx, y: cy } = screenToWorld(clientX, clientY);
     mouse.x = cx;
@@ -5423,7 +5177,7 @@
   canvas.addEventListener(
     'touchstart',
     (e) => {
-      if (state !== 'playing' && state !== 'perk') return;
+      if (state !== 'playing') return;
       e.preventDefault();
       if (e.touches.length > 0) {
         handleFieldPress(e.touches[0].clientX, e.touches[0].clientY);
@@ -6079,7 +5833,6 @@
 
     if (params.get('mode') === 'perk') {
       openPerkPicker();
-      buildUnlockAt = 0;
     }
 
     // Compact floating sandbox toolbar (hidden during ?hidebar=1 for clean screenshots)
@@ -6106,7 +5859,7 @@
       mkBtn('Walls +1', () => { activePerks.castle_repair = ((activePerks.castle_repair || 0) + 1) % 4; if (!activePerks.castle_repair) delete activePerks.castle_repair; renderPerkBar(); });
       mkBtn('All Perks', () => { PERK_POOL.forEach((p) => { activePerks[p.id] = activePerks[p.id] || 1; }); renderPerkBar(); });
       mkBtn('Clear Perks', () => { activePerks = {}; renderPerkBar(); });
-      mkBtn('Build Sites', () => { openPerkPicker(); buildUnlockAt = 0; });
+      mkBtn('Perk Picker', () => { openPerkPicker(); });
       mkBtn('Hit Castle', () => { damageCastle(castle.maxHp * 0.12); });
       bar.addEventListener('mousedown', (e) => e.stopPropagation());
       document.body.appendChild(bar);
