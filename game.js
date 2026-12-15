@@ -854,6 +854,8 @@
   let perkBuildAnims = []; // { perk, startX, startY, targetX, targetY, angle, t, duration }
   let perkPopTimers = {}; // { perkId: remainingPopSeconds }
   let tutorialPause = null; // { spawn, requiredType, delayTimer, active }
+  let coinTutorial = null; // { coin }
+  let hasShownCoinTutorial = false;
   let seenEnemyTypes = new Set();
   let lastCastleDmgTextTime = -1;
 
@@ -1136,6 +1138,12 @@
       }
     }
 
+    if (coinTutorial && !(tutorialPause && tutorialPause.active)) {
+      sfx.playError();
+      addFloatingText(targetX, targetY - 14, 'Collect the coin first!', '#fde047', 13);
+      return;
+    }
+
     const spec = UNIT_TYPES[selectedUnit];
     if (gold < spec.cost) {
       triggerOutOfGoldFeedback(targetX, targetY);
@@ -1264,7 +1272,7 @@
         for (let c = 0; c < coinsToDrop; c++) {
           const a = Math.random() * Math.PI * 2;
           const spd = 22 + Math.random() * 34;
-          coins.push({
+          const coin = {
             x: u.x,
             y: u.y,
             vx: Math.cos(a) * spd,
@@ -1273,7 +1281,13 @@
             age: 0,
             collecting: false,
             awarded: false,
-          });
+          };
+          coins.push(coin);
+          if (!hasShownCoinTutorial) {
+            hasShownCoinTutorial = true;
+            coinTutorial = { coin };
+            sfx.playScoutAlert();
+          }
         }
       }
     }
@@ -1430,6 +1444,29 @@
         updateHUD();
         return;
       }
+    }
+
+    if (coinTutorial) {
+      updateCoins(dt, false);
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      if (coinTutorial.coin.collecting) {
+        coinTutorial = null;
+        addFloatingText(centerX, centerY - CASTLE_RADIUS - 26, 'Gold collected!', '#4ade80', 14);
+      }
+      updateHUD();
+      return;
     }
 
     // Ambient smoke & ember particles rising from damaged castle
@@ -2273,6 +2310,7 @@
     drawFloatingTexts();
     drawWaveBanner();
     drawTutorialPauseCallout();
+    drawCoinTutorialCallout();
 
     ctx.restore();
   }
@@ -4992,14 +5030,17 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Crisp, short 2-beat prompt banner above the castle
-    const bannerY = Math.max(92, centerY - CASTLE_RADIUS - 68);
-    const title = `${enemySpec.name.toUpperCase()} INCOMING`;
     const line2 =
       selectedUnit === tutorialPause.requiredType
         ? `${enemySpec.counterAction} — click toward them!`
         : `${enemySpec.counterAction}!`;
+    drawTutorialBanner(`${enemySpec.name.toUpperCase()} INCOMING`, line2);
 
+    ctx.restore();
+  }
+
+  function drawTutorialBanner(title, line2) {
+    const bannerY = Math.max(92, centerY - CASTLE_RADIUS - 68);
     ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
     const w1 = ctx.measureText(title).width;
     ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -5024,7 +5065,21 @@
     ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(line2, centerX, bannerY + 10);
+  }
 
+  function drawCoinTutorialCallout() {
+    if (!coinTutorial || (tutorialPause && tutorialPause.active) || state !== 'playing') return;
+    const coin = coinTutorial.coin;
+    const pulse = 0.65 + 0.35 * Math.sin(time * 6.5);
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(coin.x, coin.y, 18 + (1 - pulse) * 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    drawTutorialBanner('GOLD DROPPED', 'Hover over or tap coins to collect them!');
     ctx.restore();
   }
 
@@ -5105,6 +5160,8 @@
     perkPopTimers = {};
     pendingNextWaveTimer = 0;
     tutorialPause = null;
+    coinTutorial = null;
+    hasShownCoinTutorial = false;
     seenEnemyTypes.clear();
     lastCastleDmgTextTime = -1;
     screenShake = 0;
@@ -5142,6 +5199,8 @@
     perkPopTimers = {};
     pendingNextWaveTimer = 0;
     tutorialPause = null;
+    coinTutorial = null;
+    hasShownCoinTutorial = false;
     seenEnemyTypes.clear();
     activePerks = {};
     renderPerkBar();
