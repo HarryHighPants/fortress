@@ -30,8 +30,23 @@
         </div>
         <div id="perk-bar" class="hud-group perk-bar" aria-label="Active Perks"></div>
       </div>
-      <div class="hud-group">
-        <button id="btn-sound" class="icon-btn" title="Mute (M)">🔊</button>
+      <div class="hud-group hud-right">
+        <div class="sound-popover-wrap">
+          <button id="btn-sound" class="icon-btn" title="Audio Controls (M to Mute)">🔊</button>
+          <div id="sound-popover" class="sound-popover hidden" role="dialog" aria-label="Audio Controls">
+            <div class="mini-audio-row">
+              <label for="mini-slider-music" class="mini-audio-label">🎵</label>
+              <input id="mini-slider-music" class="audio-slider" type="range" min="0" max="100" step="1" value="25" />
+              <span id="mini-val-music" class="mini-audio-val">25%</span>
+            </div>
+            <div class="mini-audio-row">
+              <label for="mini-slider-sfx" class="mini-audio-label">🔊</label>
+              <input id="mini-slider-sfx" class="audio-slider" type="range" min="0" max="100" step="1" value="100" />
+              <span id="mini-val-sfx" class="mini-audio-val">100%</span>
+            </div>
+            <button id="btn-mute-toggle" type="button" class="mini-mute-btn">Mute All (M)</button>
+          </div>
+        </div>
         <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
       </div>
     </header>
@@ -44,12 +59,11 @@
 
         <!-- Live Interactive Matchup Sandbox + Silhouette-First Counter Chart -->
         <div class="rps-hero">
-          <div class="rps-hero-title">UNIT COUNTERS • PRESS 1, 2 OR 3 TO TRY</div>
+          <div class="rps-hero-title">UNIT COUNTERS</div>
           <canvas id="demo-canvas" class="demo-canvas" width="440" height="118"></canvas>
           <div class="demo-rows" id="demo-pills">
             <button type="button" class="demo-row active" data-step="0">
               <span class="demo-side player-side">
-                <span class="demo-key">1</span>
                 <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="player"></canvas>
                 <span class="demo-unit player">Pikemen</span>
               </span>
@@ -61,7 +75,6 @@
             </button>
             <button type="button" class="demo-row" data-step="1">
               <span class="demo-side player-side">
-                <span class="demo-key">2</span>
                 <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="player"></canvas>
                 <span class="demo-unit player">Archers</span>
               </span>
@@ -73,7 +86,6 @@
             </button>
             <button type="button" class="demo-row" data-step="2">
               <span class="demo-side player-side">
-                <span class="demo-key">3</span>
                 <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="player"></canvas>
                 <span class="demo-unit player">Cavalry</span>
               </span>
@@ -154,6 +166,7 @@
             <span id="perk-gold-val" class="between-stat-val gold-text">5 gold</span>
           </div>
         </div>
+        <div id="perk-tip" class="perk-tip hidden"></div>
         <div id="perk-choices" class="perk-grid"></div>
       </div>
 
@@ -165,7 +178,6 @@
           <div class="demo-rows static-rows">
             <div class="demo-row">
               <span class="demo-side player-side">
-                <span class="demo-key">1</span>
                 <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="player"></canvas>
                 <span class="demo-unit player">Pikemen</span>
               </span>
@@ -177,7 +189,6 @@
             </div>
             <div class="demo-row">
               <span class="demo-side player-side">
-                <span class="demo-key">2</span>
                 <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="player"></canvas>
                 <span class="demo-unit player">Archers</span>
               </span>
@@ -189,7 +200,6 @@
             </div>
             <div class="demo-row">
               <span class="demo-side player-side">
-                <span class="demo-key">3</span>
                 <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="player"></canvas>
                 <span class="demo-unit player">Cavalry</span>
               </span>
@@ -218,6 +228,14 @@
           <button id="btn-restart-pause" class="secondary-btn">Restart</button>
           <button id="btn-exit-menu" class="secondary-btn danger-btn">Exit</button>
         </div>
+        <a
+          class="pause-github-link"
+          href="https://github.com/HarryHighPants/fortress"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View on GitHub ↗
+        </a>
       </div>
     </div>
   </div>

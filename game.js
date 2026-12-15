@@ -16,13 +16,14 @@
       range: 24,
       attackCooldown: 0.95,
       radius: 9,
-      bounty: 0.3,
+      bounty: 0.4,
       beats: 'cavalry',
       losesTo: 'ranged',
       critCallout: 'HALTED!',
       counteredByKey: '2',
       counteredByName: 'Archers',
       counteredByVerb: 'snipe them',
+      counterAction: 'Snipe the Pikemen with Archers',
       counteredByIcon: '🏹',
       playerColor: '#2563eb',
       playerAccent: '#93c5fd',
@@ -40,13 +41,14 @@
       range: 145,
       attackCooldown: 1.12,
       radius: 8,
-      bounty: 0.3,
+      bounty: 0.4,
       beats: 'melee',
       losesTo: 'cavalry',
       critCallout: 'SNIPED!',
       counteredByKey: '3',
       counteredByName: 'Cavalry',
       counteredByVerb: 'rush them',
+      counterAction: 'Rush the Archers with Horses',
       counteredByIcon: '🐎',
       playerColor: '#2563eb',
       playerAccent: '#93c5fd',
@@ -64,13 +66,14 @@
       range: 24,
       attackCooldown: 0.88,
       radius: 14.5,
-      bounty: 0.4,
+      bounty: 0.5,
       beats: 'ranged',
       losesTo: 'melee',
       critCallout: 'TRAMPLED!',
       counteredByKey: '1',
       counteredByName: 'Pikemen',
       counteredByVerb: 'halt them',
+      counterAction: 'Halt the Cavalry with Pikemen',
       counteredByIcon: '🛡️',
       playerColor: '#2563eb',
       playerAccent: '#93c5fd',
@@ -84,7 +87,7 @@
   const DISADVANTAGE_MULT = 0.35;  // 65% damage reduction when hitting a counter
   const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
   const MAX_WAVES = 10;
-  const STARTING_GOLD = 5;
+  const STARTING_GOLD = 6;
   const CASTLE_RADIUS = 72;
   const CASTLE_MAX_HP = 500;
 
@@ -113,6 +116,38 @@
     }
     return coins;
   })();
+
+  // Compass angle around the castle for each perk's build site & landscape structure
+  // (castle_repair, tax_collectors, and counter_mastery build directly on/inside the keep!)
+  const PERK_ANGLES = {
+    archer_power: -0.45,
+    cavalry_power: 0.45,
+    war_drums: 1.35,
+    quartermaster: 2.25,
+    volley_drills: Math.PI,
+    swift_muster: -2.25,
+    melee_power: -1.35,
+    castle_repair: -0.9,
+    tax_collectors: 1.8,
+    counter_mastery: -1.8,
+  };
+
+  function getPerkLandingPoint(perkId) {
+    if (perkId === 'tax_collectors') {
+      return { x: centerX, y: centerY + 27 };
+    }
+    if (perkId === 'counter_mastery') {
+      return { x: centerX, y: centerY - 42 };
+    }
+    if (perkId === 'castle_repair') {
+      const a = PERK_ANGLES.castle_repair;
+      const r = CASTLE_RADIUS + Math.min(3, (activePerks.castle_repair || 0) + 1) * 13;
+      return { x: centerX + Math.cos(a) * r, y: centerY + Math.sin(a) * r };
+    }
+    const a = PERK_ANGLES[perkId] ?? 0;
+    const dist = getCastlePropRadius() + 42;
+    return { x: centerX + Math.cos(a) * dist, y: centerY + Math.sin(a) * dist };
+  }
 
   const PERK_POOL = [
     {
@@ -149,9 +184,9 @@
       id: 'counter_mastery',
       icon: '🗺️',
       name: 'Master Tactician',
-      desc: 'Counter-matchup damage bonus increases by +60%.',
+      desc: 'Counter-matchup damage bonus increases by +25%.',
       apply: (m) => {
-        m.counterBonus += 0.6;
+        m.counterBonus += 0.25;
       },
     },
     {
@@ -185,20 +220,19 @@
       id: 'castle_repair',
       icon: '🧱',
       name: 'Stonework & Repair',
-      desc: 'Repair Castle by +25% HP and increase max HP by +10%.',
+      desc: 'Restore Castle to 100% HP, gain +50% max HP, and reinforce outer walls.',
       apply: () => {
-        castle.maxHp = Math.round(castle.maxHp * 1.1);
-        castle.hp = Math.min(castle.maxHp, castle.hp + castle.maxHp * 0.25);
+        castle.maxHp = Math.round(castle.maxHp * 1.5);
+        castle.hp = castle.maxHp;
       },
     },
     {
       id: 'tax_collectors',
       icon: '💰',
       name: 'Royal Treasury',
-      desc: '+35% passive gold income and +30% enemy kill bounties.',
+      desc: 'Enemies drop +50% more gold coins.',
       apply: (m) => {
-        m.passiveGoldMult *= 1.35;
-        m.bountyMult *= 1.3;
+        m.bountyMult *= 1.5;
       },
     },
     {
@@ -227,7 +261,7 @@
   // =========================================================================
   // MUSIC & WAVE-END AUDIO CONTROLLER
   // =========================================================================
-  const MUSIC_MAX_GAIN = 0.42;
+  const MUSIC_MAX_GAIN = 0.14;
   const savedMusicVol = (() => {
     try {
       const raw = localStorage.getItem('fortress_music_vol');
@@ -279,9 +313,10 @@
     }
 
     getEffectiveVolume() {
+      const curved = Math.pow(this.musicVolume, 1.5);
       return Math.max(
         0,
-        Math.min(1, this.musicVolume * MUSIC_MAX_GAIN * this.duckFactor * this.menuDuck * this.pauseDuck)
+        Math.min(1, curved * MUSIC_MAX_GAIN * this.duckFactor * this.menuDuck * this.pauseDuck)
       );
     }
 
@@ -641,6 +676,50 @@
         osc.stop(now + offset + 0.09);
       });
     }
+
+    playCoinPickup() {
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [987.77, 1318.51].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.045);
+        gain.gain.setValueAtTime(0.065, now + i * 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.11);
+        osc.connect(gain).connect(this.out);
+        osc.start(now + i * 0.045);
+        osc.stop(now + i * 0.045 + 0.12);
+      });
+    }
+
+    playBuildLand() {
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Warm wooden hammer thud + bright completion chime
+      const thud = this.ctx.createOscillator();
+      const thudGain = this.ctx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(170, now);
+      thud.frequency.exponentialRampToValueAtTime(68, now + 0.12);
+      thudGain.gain.setValueAtTime(0.14, now);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      thud.connect(thudGain).connect(this.out);
+      thud.start(now);
+      thud.stop(now + 0.15);
+
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + 0.04 + i * 0.055);
+        gain.gain.setValueAtTime(0.065, now + 0.04 + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04 + i * 0.055 + 0.18);
+        osc.connect(gain).connect(this.out);
+        osc.start(now + 0.04 + i * 0.055);
+        osc.stop(now + 0.04 + i * 0.055 + 0.19);
+      });
+    }
   }
 
   const sfx = new SoundEngine();
@@ -652,6 +731,12 @@
   const ctx = canvas.getContext('2d');
 
   const btnSound = document.getElementById('btn-sound');
+  const soundPopover = document.getElementById('sound-popover');
+  const miniSliderMusic = document.getElementById('mini-slider-music');
+  const miniValMusic = document.getElementById('mini-val-music');
+  const miniSliderSfx = document.getElementById('mini-slider-sfx');
+  const miniValSfx = document.getElementById('mini-val-sfx');
+  const btnMuteToggle = document.getElementById('btn-mute-toggle');
   const btnPause = document.getElementById('btn-pause');
   const hudVitals = document.getElementById('hud-vitals');
   const hudHpFill = document.getElementById('hud-hp-fill');
@@ -672,6 +757,7 @@
   const perkCard = document.getElementById('perk-card');
   const perkWaveBadge = document.getElementById('perk-wave-badge');
   const perkSubtitle = document.getElementById('perk-subtitle');
+  const perkTipEl = document.getElementById('perk-tip');
   const perkChoicesEl = document.getElementById('perk-choices');
   const pauseCard = document.getElementById('pause-card');
   const btnStart = document.getElementById('btn-start');
@@ -737,7 +823,6 @@
       counterBonus: 0,
       speedMult: 1,
       attackCooldownMult: 1,
-      passiveGoldMult: 1,
       bountyMult: 1,
       refundRate: 0.25,
     };
@@ -749,17 +834,25 @@
   let units = [];
   let projectiles = [];
   let particles = [];
+  let coins = []; // { x, y, vx, vy, value, age, collecting, awarded }
+  let enemyBountyBank = 0;
   let floatingTexts = [];
   let deployPulses = [];
   let pendingSpawns = []; // { angle, type, count, timer, maxTimer, isBoss, alerted }
   let scenery = [];
 
-  let waveState = 'spawning'; // 'spawning' | 'clearing' | 'returning'
+  let waveState = 'spawning'; // 'spawning' | 'clearing' | 'returning' | 'preparing'
+  let pendingNextWaveTimer = 0;
   let returnTimer = 0;
   let waveRefundTotal = 0;
   let waveSurvivorsReturned = 0;
   let screenShake = 0;
   let waveBanner = null; // { title, subtitle, life, maxLife }
+  let buildSites = []; // Diegetic between-round construction sites around the castle
+  let buildUnlockAt = 0;
+  let hoveredBuildSiteIdx = -1;
+  let perkBuildAnims = []; // { perk, startX, startY, targetX, targetY, angle, t, duration }
+  let perkPopTimers = {}; // { perkId: remainingPopSeconds }
   let tutorialPause = null; // { spawn, requiredType, delayTimer, active }
   let seenEnemyTypes = new Set();
   let lastCastleDmgTextTime = -1;
@@ -1016,6 +1109,10 @@
       // Force reflow so rapid clicks retrigger the shake animation
       void hudGoldPill.offsetWidth;
       hudGoldPill.classList.add('gold-shake');
+      clearTimeout(hudGoldPill._shakeTimer);
+      hudGoldPill._shakeTimer = setTimeout(() => {
+        hudGoldPill.classList.remove('gold-shake');
+      }, 360);
     }
   }
 
@@ -1160,11 +1257,93 @@
       kills++;
       const baseReward = spec.bounty * (u.isBoss ? 3 : 1);
       const reward = baseReward * mods.bountyMult;
-      const prevWhole = Math.floor(gold);
-      gold += reward;
-      const gainedWhole = Math.floor(gold) - prevWhole;
-      if (gainedWhole > 0) {
-        addFloatingText(u.x, u.y - 8, `+${gainedWhole}g`, '#fbbf24', u.isBoss ? 14 : 11);
+      enemyBountyBank += reward;
+      const coinsToDrop = Math.floor(enemyBountyBank);
+      if (coinsToDrop > 0) {
+        enemyBountyBank -= coinsToDrop;
+        for (let c = 0; c < coinsToDrop; c++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 22 + Math.random() * 34;
+          coins.push({
+            x: u.x,
+            y: u.y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            value: 1,
+            age: 0,
+            collecting: false,
+            awarded: false,
+          });
+        }
+      }
+    }
+  }
+
+  function collectCoin(coin) {
+    if (coin.collecting) return;
+    coin.collecting = true;
+    if (!coin.awarded) {
+      coin.awarded = true;
+      gold += coin.value;
+      addFloatingText(coin.x, coin.y - 10, `+${coin.value}g`, '#fde047', 12.5);
+      sfx.playCoinPickup();
+      for (let p = 0; p < 5; p++) {
+        const a = Math.random() * Math.PI * 2;
+        particles.push({
+          x: coin.x,
+          y: coin.y,
+          vx: Math.cos(a) * 55,
+          vy: Math.sin(a) * 55,
+          life: 0.28,
+          maxLife: 0.28,
+          size: 2.3,
+          color: '#fde047',
+        });
+      }
+    }
+  }
+
+  function updateCoins(dt, autoVacuum = false) {
+    const hoverRadius = 42;
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      c.age += dt;
+
+      if (autoVacuum && !c.collecting) {
+        collectCoin(c);
+      } else if (!c.collecting && mouse.inside && state === 'playing') {
+        if (Math.hypot(mouse.x - c.x, mouse.y - c.y) <= hoverRadius) {
+          collectCoin(c);
+        }
+      }
+
+      if (c.collecting) {
+        const dx = centerX - c.x;
+        const dy = centerY - c.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const zipSpeed = 520;
+        const step = zipSpeed * dt;
+        if (dist <= CASTLE_RADIUS * 0.55 || step >= dist) {
+          coins.splice(i, 1);
+          continue;
+        }
+        c.x += (dx / dist) * step;
+        c.y += (dy / dist) * step;
+      } else {
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.vx *= 0.88;
+        c.vy *= 0.88;
+        // Keep coins neatly on screen and outside the castle wall
+        const cdx = c.x - centerX;
+        const cdy = c.y - centerY;
+        const cdist = Math.hypot(cdx, cdy) || 1;
+        if (cdist < CASTLE_RADIUS + 14) {
+          c.x = centerX + (cdx / cdist) * (CASTLE_RADIUS + 14);
+          c.y = centerY + (cdy / cdist) * (CASTLE_RADIUS + 14);
+        }
+        c.x = Math.max(20, Math.min(width - 20, c.x));
+        c.y = Math.max(20, Math.min(height - 20, c.y));
       }
     }
   }
@@ -1271,11 +1450,6 @@
       });
     }
 
-    // Passive gold income scaled to 1g-per-troop economy (paused during end-of-wave troop return)
-    if (waveState !== 'returning') {
-      gold += (0.22 + wave * 0.025) * mods.passiveGoldMult * dt;
-    }
-
     // Pending wave spawns & Early Warning alerts
     for (let i = pendingSpawns.length - 1; i >= 0; i--) {
       const sp = pendingSpawns[i];
@@ -1287,6 +1461,17 @@
       if (sp.timer <= 0) {
         spawnEnemySquad(sp);
         pendingSpawns.splice(i, 1);
+      }
+    }
+
+    // Brief breather after a built perk lands before starting the next wave
+    if (waveState === 'preparing') {
+      if (pendingNextWaveTimer > 0) {
+        pendingNextWaveTimer -= dt;
+        if (pendingNextWaveTimer <= 0) {
+          pendingNextWaveTimer = 0;
+          startWave(wave + 1);
+        }
       }
     }
 
@@ -1377,9 +1562,12 @@
         }
       }
 
-      // Once all surviving troops have returned, show the 1-of-3 Perk Picker!
+      // Auto-vacuum all uncollected coins into the castle at the end of the round
+      updateCoins(dt, true);
+
+      // Once all surviving troops and vacuumed coins have returned, show the 1-of-3 Perk Picker!
       const remainingPlayers = units.some((u) => u.team === 'player');
-      if (!remainingPlayers && returnTimer >= 0.45) {
+      if (!remainingPlayers && coins.length === 0 && returnTimer >= 0.45) {
         openPerkPicker();
         return;
       }
@@ -1484,6 +1672,7 @@
 
       let desiredVx = 0;
       let desiredVy = 0;
+      let desiredFacing = u.facing;
 
       if (currentTarget) {
         u.isGuarding = false;
@@ -1501,7 +1690,7 @@
         }
 
         if (u.inAttackStance) {
-          u.facing = Math.atan2(dy, dx);
+          desiredFacing = Math.atan2(dy, dx);
           if (u.attackTimer <= 0) {
             u.attackTimer = u.attackCooldown;
             if (u.type === 'ranged') {
@@ -1511,8 +1700,9 @@
             }
           }
         } else {
-          // Steer cleanly around the central castle if it lies between this unit and its target
-          let moveAngle = Math.atan2(dy, dx);
+          // Steer smoothly around the central castle if it lies between this unit and its target
+          const directAngle = Math.atan2(dy, dx);
+          let moveAngle = directAngle;
           const toCastleX = centerX - u.x;
           const toCastleY = centerY - u.y;
           const dirX = dx / dist;
@@ -1523,25 +1713,32 @@
             const closestY = u.y + dirY * proj;
             const perpDist = Math.hypot(closestX - centerX, closestY - centerY);
             const avoidRadius = CASTLE_RADIUS + u.radius + 14;
-            if (perpDist < avoidRadius) {
-              // Orbit around the shorter side of the castle wall
+            const blendZone = 26;
+            if (perpDist < avoidRadius + blendZone) {
+              // Smoothly blend toward the castle tangent instead of snapping 90 deg at a hard boundary
+              const blend = Math.max(0, Math.min(1, (avoidRadius + blendZone - perpDist) / blendZone));
               const myAngle = Math.atan2(u.y - centerY, u.x - centerX);
               const targetAngle = Math.atan2(currentTarget.y - centerY, currentTarget.x - centerX);
               const delta = Math.atan2(Math.sin(targetAngle - myAngle), Math.cos(targetAngle - myAngle));
               const tangentSign = delta >= 0 ? 1 : -1;
-              moveAngle = myAngle + tangentSign * (Math.PI / 2);
+              const tangentAngle = myAngle + tangentSign * (Math.PI / 2);
+              const angleDelta = Math.atan2(
+                Math.sin(tangentAngle - directAngle),
+                Math.cos(tangentAngle - directAngle)
+              );
+              moveAngle = directAngle + angleDelta * blend;
             }
           }
 
           desiredVx = Math.cos(moveAngle) * u.speed;
           desiredVy = Math.sin(moveAngle) * u.speed;
-          u.facing = moveAngle;
+          desiredFacing = moveAngle;
         }
       } else if (u.team === 'enemy') {
         const dx = centerX - u.x;
         const dy = centerY - u.y;
         const dist = Math.hypot(dx, dy) || 1;
-        u.facing = Math.atan2(dy, dx);
+        desiredFacing = Math.atan2(dy, dx);
 
         const castleReach = CASTLE_RADIUS + u.radius + (u.type === 'ranged' ? 95 : 8);
         if (dist <= castleReach) {
@@ -1567,7 +1764,7 @@
               });
               sfx.playArrow();
             } else {
-              damageCastle(u.damage * 0.75);
+              damageCastle(u.damage * 0.75, u.x, u.y);
             }
           }
         } else {
@@ -1597,12 +1794,16 @@
         if (!u.isGuarding) {
           desiredVx = (gdx / (gdist || 1)) * u.speed * 0.85;
           desiredVy = (gdy / (gdist || 1)) * u.speed * 0.85;
-          u.facing = Math.atan2(gdy, gdx);
+          desiredFacing = Math.atan2(gdy, gdx);
         } else {
           // Rock-solid guard stance facing outward — zero jitter
-          u.facing = u.marchAngle;
+          desiredFacing = u.marchAngle;
         }
       }
+
+      // Smooth angular turn interpolation prevents single-frame facing wiggle when moving between targets
+      const faceDiff = Math.atan2(Math.sin(desiredFacing - u.facing), Math.cos(desiredFacing - u.facing));
+      u.facing += faceDiff * Math.min(1, dt * 11);
 
       u.x += desiredVx * dt;
       u.y += desiredVy * dt;
@@ -1636,10 +1837,11 @@
         if (distSq > 0.0001 && distSq < minDist * minDist) {
           const dist = Math.sqrt(distSq);
           const overlapDist = minDist - dist;
-          if (overlapDist < 0.8) continue; // Deadzone prevents micro-jitter
+          if (overlapDist < 1.4) continue; // Deadzone prevents micro-jitter
           const aStill = a.inAttackStance || a.isGuarding;
           const bStill = b.inAttackStance || b.isGuarding;
-          const factor = aStill && bStill ? 0.08 : 0.25;
+          const sameTeam = a.team === b.team;
+          const factor = aStill && bStill ? 0.06 : sameTeam ? 0.16 : 0.24;
           const overlap = overlapDist * factor;
           const nx = dx / dist;
           const ny = dy / dist;
@@ -1665,7 +1867,7 @@
       if (p.hitsCastle) {
         const dCastle = Math.hypot(p.x - centerX, p.y - centerY);
         if (dCastle <= CASTLE_RADIUS + 4) {
-          damageCastle(p.damage);
+          damageCastle(p.damage, p.x, p.y);
           hit = true;
         }
       } else {
@@ -1686,13 +1888,23 @@
       }
     }
 
+    // Dropped gold coins (hover/click to collect)
+    updateCoins(dt, false);
+
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vx *= 0.94;
-      pt.vy *= 0.94;
+      if (pt.kind === 'brick') {
+        pt.vx *= 0.91;
+        pt.vy *= 0.91;
+        pt.vy += 45 * dt; // Slight gravity arc as bricks tumble off the wall
+        pt.rot += pt.vrot * dt;
+      } else {
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+      }
       pt.life -= dt;
       if (pt.life <= 0) particles.splice(i, 1);
     }
@@ -1713,14 +1925,81 @@
       if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
+    updatePerkBuildAnims(dt);
     updateHUD();
   }
 
-  function damageCastle(amount) {
+  function getCastleDamageStage(hpRatio) {
+    if (hpRatio > 0.85) return 0;
+    if (hpRatio > 0.7) return 1;
+    if (hpRatio > 0.55) return 2;
+    if (hpRatio > 0.4) return 3;
+    if (hpRatio > 0.2) return 4;
+    return 5;
+  }
+
+  function getCastlePropRadius() {
+    const wallUpgrades = Math.min(3, activePerks.castle_repair || 0);
+    return CASTLE_RADIUS + 22 + wallUpgrades * 12;
+  }
+
+  function spawnCastleBrickDebris(impactAngle, brickCount = 4) {
+    const wallR = CASTLE_RADIUS + Math.min(3, activePerks.castle_repair || 0) * 13;
+    const bx = centerX + Math.cos(impactAngle) * wallR;
+    const by = centerY + Math.sin(impactAngle) * wallR;
+    const brickShades = ['#94a3b8', '#64748b', '#475569', '#cbd5e1'];
+
+    for (let i = 0; i < brickCount; i++) {
+      const spread = impactAngle + (Math.random() - 0.5) * 1.1;
+      const spd = 42 + Math.random() * 75;
+      particles.push({
+        kind: 'brick',
+        x: bx + (Math.random() - 0.5) * 8,
+        y: by + (Math.random() - 0.5) * 8,
+        vx: Math.cos(spread) * spd,
+        vy: Math.sin(spread) * spd - 14,
+        w: 4.5 + Math.random() * 3.5,
+        h: 2.8 + Math.random() * 2.2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
+        life: 0.55 + Math.random() * 0.35,
+        maxLife: 0.9,
+        size: 3,
+        color: brickShades[i % brickShades.length],
+      });
+    }
+
+    // Subtle mortar dust puff
+    for (let i = 0; i < Math.ceil(brickCount * 0.6); i++) {
+      const spread = impactAngle + (Math.random() - 0.5) * 1.3;
+      const spd = 18 + Math.random() * 35;
+      particles.push({
+        x: bx,
+        y: by,
+        vx: Math.cos(spread) * spd,
+        vy: Math.sin(spread) * spd - 8,
+        life: 0.4 + Math.random() * 0.25,
+        maxLife: 0.65,
+        size: 3.2 + Math.random() * 2.4,
+        color: 'rgba(148, 163, 184, 0.55)',
+      });
+    }
+  }
+
+  function damageCastle(amount, hitX, hitY) {
+    const prevStage = getCastleDamageStage(Math.max(0, castle.hp / castle.maxHp));
     castle.hp = Math.max(0, castle.hp - amount);
+    const nextStage = getCastleDamageStage(Math.max(0, castle.hp / castle.maxHp));
     castle.hitFlash = 1;
     screenShake = Math.min(10, screenShake + 4.5);
     sfx.playCastleHit();
+
+    const impactAngle =
+      typeof hitX === 'number' && typeof hitY === 'number'
+        ? Math.atan2(hitY - centerY, hitX - centerX)
+        : Math.random() * Math.PI * 2;
+    // Bricks visibly chip off on every hit, plus a dramatic crumble burst when crossing a damage stage
+    spawnCastleBrickDebris(impactAngle, nextStage > prevStage ? 10 : 3);
 
     if (time - lastCastleDmgTextTime >= 0.25) {
       lastCastleDmgTextTime = time;
@@ -1736,53 +2015,204 @@
 
   function openPerkPicker() {
     state = 'perk';
-    perkWaveBadge.textContent = `WAVE ${wave} CLEARED`;
-    perkSubtitle.textContent = `Pick 1 upgrade before Wave ${wave + 1} begins!`;
 
-    // Pick 3 random distinct perks
+    // Pick 3 random distinct perks and place each construction site in the exact direction its prop builds on the castle
     const shuffled = [...PERK_POOL].sort(() => Math.random() - 0.5);
     const choices = shuffled.slice(0, 3);
+    const siteDist = Math.min(combatRingRadius - 52, CASTLE_RADIUS + 118);
 
-    // Brief input blocker prevents accidental clicks the instant the perk screen appears
-    if (perkUnlockTimer) clearTimeout(perkUnlockTimer);
-    perkChoicesEl.classList.add('perk-locked');
-    perkChoicesEl.innerHTML = '';
+    // Start each site at its perk's true prop angle, then gently separate if two happen to be very close
+    const angles = choices.map((p, idx) =>
+      PERK_ANGLES[p.id] !== undefined ? PERK_ANGLES[p.id] : -Math.PI * 0.78 + idx * 2.09
+    );
+    const minSep = 0.78;
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < angles.length; i++) {
+        for (let j = i + 1; j < angles.length; j++) {
+          const diff = Math.atan2(Math.sin(angles[j] - angles[i]), Math.cos(angles[j] - angles[i]));
+          if (Math.abs(diff) < minSep) {
+            const push = (minSep - Math.abs(diff)) * 0.55 * (diff >= 0 ? 1 : -1);
+            angles[i] -= push;
+            angles[j] += push;
+          }
+        }
+      }
+    }
 
-    choices.forEach((perk) => {
-      const btn = document.createElement('button');
-      btn.className = 'perk-btn';
-      btn.innerHTML = `
-        <span class="perk-icon">${perk.icon}</span>
-        <span class="perk-name">${perk.name}</span>
-        <span class="perk-desc">${perk.desc}</span>
-      `;
-      btn.addEventListener('click', () => {
-        if (perkChoicesEl.classList.contains('perk-locked')) return;
-        perk.apply(mods);
-        activePerks[perk.id] = (activePerks[perk.id] || 0) + 1;
-        renderPerkBar();
-        sfx.playQueueOrder();
-        perkCard.classList.add('hidden');
-        overlay.classList.add('hidden');
-        state = 'playing';
-        startWave(wave + 1);
-        updateHUD();
+    buildSites = choices.map((perk, idx) => {
+      const a = angles[idx];
+      const propAngle = PERK_ANGLES[perk.id] !== undefined ? PERK_ANGLES[perk.id] : a;
+      return {
+        perk,
+        angle: a,
+        propAngle,
+        x: centerX + Math.cos(a) * siteDist,
+        y: centerY + Math.sin(a) * siteDist,
+        r: 36,
+        hover: 0,
+      };
+    });
+    hoveredBuildSiteIdx = -1;
+    buildUnlockAt = time + 0.5;
+
+    // Keep the battlefield live & visible (no modal overlay!)
+    overlay.classList.add('hidden');
+    perkCard.classList.add('hidden');
+    updateHUD();
+  }
+
+  function selectBuildSite(site) {
+    const perk = site.perk;
+    const propAngle = site.propAngle;
+    const landing = getPerkLandingPoint(perk.id);
+    const targetX = landing.x;
+    const targetY = landing.y;
+
+    sfx.playQueueOrder();
+
+    // Launch timber & gold dust from the construction plot as materials fly inward to the castle
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 28 + Math.random() * 65;
+      particles.push({
+        x: site.x,
+        y: site.y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.35 + Math.random() * 0.2,
+        maxLife: 0.55,
+        size: 2.2 + Math.random() * 1.8,
+        color: i % 2 === 0 ? '#fde047' : '#d97706',
       });
-      perkChoicesEl.appendChild(btn);
+    }
+
+    perkBuildAnims.push({
+      perk,
+      startX: site.x,
+      startY: site.y,
+      targetX,
+      targetY,
+      angle: propAngle,
+      t: 0,
+      duration: 0.52,
     });
 
-    perkUnlockTimer = setTimeout(() => {
-      perkChoicesEl.classList.remove('perk-locked');
-      perkUnlockTimer = null;
-    }, 650);
-
-    startCard.classList.add('hidden');
-    pauseCard.classList.add('hidden');
-    gameoverCard.classList.add('hidden');
-    victoryCard.classList.add('hidden');
-    perkCard.classList.remove('hidden');
-    overlay.classList.remove('hidden');
+    buildSites = [];
+    hoveredBuildSiteIdx = -1;
+    canvas.style.cursor = 'crosshair';
+    waveState = 'preparing';
+    pendingNextWaveTimer = 0;
+    state = 'playing';
     updateHUD();
+  }
+
+  function updatePerkBuildAnims(dt) {
+    for (const id of Object.keys(perkPopTimers)) {
+      perkPopTimers[id] = Math.max(0, perkPopTimers[id] - dt);
+      if (perkPopTimers[id] <= 0) delete perkPopTimers[id];
+    }
+
+    for (let i = perkBuildAnims.length - 1; i >= 0; i--) {
+      const anim = perkBuildAnims[i];
+      anim.t += dt;
+      const p = Math.min(1, anim.t / anim.duration);
+      const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const arcLift = Math.sin(p * Math.PI) * 26;
+      const cx = anim.startX + (anim.targetX - anim.startX) * ease;
+      const cy = anim.startY + (anim.targetY - anim.startY) * ease - arcLift;
+
+      // Golden trail sparkles while flying toward its castle slot
+      if (Math.random() < 0.75) {
+        particles.push({
+          x: cx + (Math.random() - 0.5) * 6,
+          y: cy + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 22,
+          vy: (Math.random() - 0.5) * 22,
+          life: 0.28,
+          maxLife: 0.28,
+          size: 2.2 + Math.random() * 1.4,
+          color: Math.random() < 0.5 ? '#fde047' : '#fb923c',
+        });
+      }
+
+      if (p >= 1) {
+        // Apply perk the moment the flying blueprint lands in its castle spot!
+        const perk = anim.perk;
+        perk.apply(mods);
+        activePerks[perk.id] = (activePerks[perk.id] || 0) + 1;
+        perkPopTimers[perk.id] = 0.3;
+        renderPerkBar();
+        sfx.playBuildLand();
+
+        // Celebratory build-complete spark burst right where the prop lands
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2 + Math.random() * 0.2;
+          const spd = 38 + Math.random() * 88;
+          particles.push({
+            x: anim.targetX,
+            y: anim.targetY,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 0.42 + Math.random() * 0.25,
+            maxLife: 0.67,
+            size: 2.6 + Math.random() * 2,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#fde047' : '#fb923c',
+          });
+        }
+
+        // Expanding golden build ring on the castle wall
+        deployPulses.push({
+          angle: anim.angle,
+          radius: CASTLE_RADIUS + 8,
+          life: 0.45,
+          maxLife: 0.45,
+          color: '#fde047',
+        });
+
+        addFloatingText(anim.targetX, anim.targetY - 16, `Built ${perk.name}!`, '#fde047', 13.5);
+        perkBuildAnims.splice(i, 1);
+        if (waveState === 'preparing' && perkBuildAnims.length === 0) {
+          pendingNextWaveTimer = 0.6;
+        }
+        updateHUD();
+      }
+    }
+  }
+
+  function drawPerkBuildAnims() {
+    for (const anim of perkBuildAnims) {
+      const p = Math.min(1, anim.t / anim.duration);
+      const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const arcLift = Math.sin(p * Math.PI) * 26;
+      const cx = anim.startX + (anim.targetX - anim.startX) * ease;
+      const cy = anim.startY + (anim.targetY - anim.startY) * ease - arcLift;
+      const scale = 1.0 - p * 0.15 + Math.sin(p * Math.PI) * 0.1;
+
+      ctx.save();
+      // Subtle glowing target ring on the exact castle spot it's flying into
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.35 + (1 - p) * 0.45})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(anim.targetX, anim.targetY, 7 + (1 - p) * 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Compact flying perk orb + custom vector perk artwork matching final prop size
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.scale(0.95, 0.95);
+      drawPerkArt(anim.perk.id);
+      ctx.restore();
+      ctx.restore();
+    }
   }
 
   function triggerGameOver() {
@@ -1828,14 +2258,18 @@
     }
 
     drawBattlefield();
+    drawCastlePerkLandscape();
     drawDeployPulses();
     drawAimIndicator();
     drawScenery();
     drawCastle();
     drawUnits();
+    drawCoins();
     drawProjectiles();
     drawParticles();
     drawSpawnWarnings();
+    drawBuildSites();
+    drawPerkBuildAnims();
     drawFloatingTexts();
     drawWaveBanner();
     drawTutorialPauseCallout();
@@ -2003,14 +2437,126 @@
     ctx.translate(centerX, centerY);
 
     const hpRatio = Math.max(0, castle.hp / castle.maxHp);
-    // 0: pristine (>75%), 1: cracked (51-75%), 2: breached & smoking (26-50%), 3: burning & critical (<=25%)
-    const dmgStage = hpRatio > 0.75 ? 0 : hpRatio > 0.5 ? 1 : hpRatio > 0.25 ? 2 : 3;
+    // 6 progressive damage stages (0: pristine >85% ... 5: critically crumbled <=20%)
+    const dmgStage = getCastleDamageStage(hpRatio);
+    const wallUpgrades = Math.min(3, activePerks.castle_repair || 0);
+    const outerWallR = CASTLE_RADIUS + wallUpgrades * 13;
 
-    // Ground drop shadow
+    // Ground drop shadow (expands with Stonework fortified outer walls)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
     ctx.beginPath();
-    ctx.arc(5, 7, CASTLE_RADIUS + 5, 0, Math.PI * 2);
+    ctx.arc(5, 7, outerWallR + 6, 0, Math.PI * 2);
     ctx.fill();
+
+    // Fortified concentric round outer stone walls separated by a clear bailey ring + corner spires
+    const wallColors = ['#64748b', '#5e6b7c', '#546070', '#495361', '#3f4752', '#353c46'];
+    const parapetColors = ['#94a3b8', '#8997ab', '#7a8799', '#687382', '#56606d', '#47505c'];
+    for (let layer = wallUpgrades; layer >= 1; layer--) {
+      const lr = CASTLE_RADIUS + layer * 13;
+      const baileyR = lr - 6;
+
+      // Outer stone curtain wall band
+      ctx.fillStyle = castle.hitFlash > 0.1 ? '#e2e8f0' : wallColors[dmgStage];
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, lr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Clear recessed bailey courtyard ring separating this outer wall from the inner wall
+      ctx.fillStyle = '#2a3545';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, baileyR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Outer wall crenellations (merlons)
+      const outerTeeth = 20 + layer * 4;
+      for (let t = 0; t < outerTeeth; t++) {
+        if (dmgStage >= 3 && (t + layer) % 5 === 0) continue;
+        if (dmgStage >= 5 && (t + layer) % 3 === 0) continue;
+        const ta = (t / outerTeeth) * Math.PI * 2;
+        const nearSpire = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+          (sa) => Math.abs(Math.atan2(Math.sin(ta - sa), Math.cos(ta - sa))) < 0.16
+        );
+        if (nearSpire) continue;
+        ctx.save();
+        ctx.rotate(ta);
+        ctx.fillStyle = castle.hitFlash > 0.1 ? '#f1f5f9' : parapetColors[dmgStage];
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 0.9;
+        ctx.fillRect(lr - 4.2, -2.6, 5, 5.2);
+        ctx.strokeRect(lr - 4.2, -2.6, 5, 5.2);
+        ctx.restore();
+      }
+
+      // 4 Fortified outer corner spires
+      const spireAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+      spireAngles.forEach((sa, si) => {
+        const sx = Math.cos(sa) * lr;
+        const sy = Math.sin(sa) * lr;
+        const spireCrumbled = dmgStage >= 5 && si < 2;
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.beginPath();
+        ctx.arc(2, 2.5, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (spireCrumbled) {
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 9.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          const sGrad = ctx.createRadialGradient(-2.2, -2.2, 0.8, 0, 0, 8.6);
+          sGrad.addColorStop(0, '#60a5fa');
+          sGrad.addColorStop(0.55, '#2563eb');
+          sGrad.addColorStop(1, '#1e3a8a');
+          ctx.fillStyle = sGrad;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(0, 0, 8.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.lineWidth = 0.8;
+          for (let s = 0; s < 8; s++) {
+            const ra = (s / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(ra) * 8.6, Math.sin(ra) * 8.6);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#fbbf24';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
 
     // Outer sloped stone foundation skirt
     ctx.fillStyle = '#334155';
@@ -2018,76 +2564,57 @@
     ctx.arc(0, 0, CASTLE_RADIUS + 3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Scattered stone rubble around base once damaged
+    // Scattered fallen rectangular stone bricks & rubble around outer perimeter
     if (dmgStage >= 1) {
-      const rubbleCount = dmgStage * 5;
-      ctx.fillStyle = '#475569';
+      const rubbleCount = dmgStage * 6;
+      const rubbleColors = ['#475569', '#64748b', '#334155', '#788496'];
       for (let i = 0; i < rubbleCount; i++) {
-        const a = i * 2.399 + 0.4;
-        const r = CASTLE_RADIUS + 5 + (i % 3) * 4;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2.5 + (i % 3), 0, Math.PI * 2);
-        ctx.fill();
+        const a = i * 2.399 + 0.35;
+        const r = outerWallR + 4 + (i % 4) * 3.8;
+        ctx.save();
+        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.rotate(i * 1.15);
+        ctx.fillStyle = rubbleColors[i % rubbleColors.length];
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 0.7;
+        const bw = 3.6 + (i % 3) * 1.4;
+        const bh = 2.4 + (i % 2) * 1.1;
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.restore();
       }
     }
 
-    // Outer stone curtain wall — darkens & chars through damage stages
-    const wallColors = ['#64748b', '#5b6778', '#4b5563', '#3f3f46'];
-    const parapetColors = ['#94a3b8', '#8391a3', '#6b7280', '#52525b'];
-    ctx.fillStyle = castle.hitFlash > 0.1 ? '#fca5a5' : wallColors[dmgStage];
-    ctx.strokeStyle = dmgStage === 3 ? '#7f1d1d' : '#1e293b';
+    // Main round stone curtain wall
+    ctx.fillStyle = castle.hitFlash > 0.1 ? '#cbd5e1' : wallColors[dmgStage];
+    ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(0, 0, CASTLE_RADIUS, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Crenellated stone merlons (battlements) around the outer parapet
+    // Crenellated stone merlons (battlements) around the outer parapet — bricks progressively knocked out
     const merlonCount = 24;
     for (let i = 0; i < merlonCount; i++) {
-      // Skip merlons right where the 4 corner turrets sit
       const a = (i / merlonCount) * Math.PI * 2;
       const nearTurret = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
-        (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.18
+        (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.22
       );
       if (nearTurret) continue;
-      // In damaged stages, knock out a few merlons for jagged battle-scarred walls
-      if (dmgStage >= 2 && (i === 5 || i === 17)) continue;
-      if (dmgStage >= 3 && (i === 11 || i === 23)) continue;
+      if (dmgStage >= 1 && i === 5) continue;
+      if (dmgStage >= 2 && (i === 17 || i === 11)) continue;
+      if (dmgStage >= 3 && (i === 23 || i === 1 || i === 13)) continue;
+      if (dmgStage >= 4 && (i === 7 || i === 19 || i === 4)) continue;
+      if (dmgStage >= 5 && (i === 10 || i === 16 || i === 22)) continue;
 
       ctx.save();
       ctx.rotate(a);
-      ctx.fillStyle = castle.hitFlash > 0.1 ? '#fecaca' : parapetColors[dmgStage];
+      ctx.fillStyle = castle.hitFlash > 0.1 ? '#e2e8f0' : parapetColors[dmgStage];
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1;
       ctx.fillRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
       ctx.strokeRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
-      ctx.restore();
-    }
-
-    // 4 Arched Fortress Gates (N, E, S, W) with oak doors & iron bands
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      ctx.save();
-      ctx.rotate(a);
-      // Stone gatehouse frame
-      ctx.fillStyle = '#475569';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.2;
-      ctx.fillRect(CASTLE_RADIUS - 11, -8, 12, 16);
-      ctx.strokeRect(CASTLE_RADIUS - 11, -8, 12, 16);
-      // Timber gate
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(CASTLE_RADIUS - 7, -5.5, 7.5, 11);
-      // Iron portcullis bars
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(CASTLE_RADIUS - 7, -2);
-      ctx.lineTo(CASTLE_RADIUS + 0.5, -2);
-      ctx.moveTo(CASTLE_RADIUS - 7, 2);
-      ctx.lineTo(CASTLE_RADIUS + 0.5, 2);
-      ctx.stroke();
       ctx.restore();
     }
 
@@ -2103,10 +2630,10 @@
       ctx.restore();
     }
 
-    // Inner keep courtyard floor with subtle flagstone paving
+    // Inner round keep courtyard floor with flagstone paving
     const floorR = CASTLE_RADIUS - 11;
     const floorGrad = ctx.createRadialGradient(-8, -8, 4, 0, 0, floorR);
-    if (dmgStage >= 3) {
+    if (dmgStage >= 4) {
       floorGrad.addColorStop(0, '#3a3432');
       floorGrad.addColorStop(1, '#262220');
     } else {
@@ -2137,16 +2664,16 @@
     }
     ctx.restore();
 
-    // Wall cracks scaling with damage stage
+    // Wall cracks scaling across damage stages 1..5 (natural dark stone fractures)
     if (dmgStage >= 1) {
-      const crackAngles = [0.2, 1.9, 3.6, 5.1, 0.95, 2.75, 4.4, 5.85];
-      const crackCount = dmgStage === 1 ? 3 : dmgStage === 2 ? 6 : 8;
-      ctx.strokeStyle = dmgStage === 3 ? 'rgba(239, 68, 68, 0.78)' : 'rgba(15, 23, 42, 0.8)';
-      ctx.lineWidth = dmgStage >= 2 ? 2.2 : 1.6;
+      const crackAngles = [0.2, 1.9, 3.6, 5.1, 0.95, 2.75, 4.4, 5.85, 1.45, 3.15];
+      const crackCount = Math.min(crackAngles.length, dmgStage * 2);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.lineWidth = dmgStage >= 4 ? 2.4 : dmgStage >= 2 ? 1.9 : 1.4;
       for (let i = 0; i < crackCount; i++) {
         const a = crackAngles[i];
         const r1 = CASTLE_RADIUS;
-        const r2 = CASTLE_RADIUS - (dmgStage >= 2 ? 12 : 8);
+        const r2 = CASTLE_RADIUS - (7 + dmgStage * 2);
         const midA = a + (i % 2 === 0 ? 0.08 : -0.08);
         ctx.beginPath();
         ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
@@ -2156,9 +2683,9 @@
       }
     }
 
-    // 4 Corner Watch Towers (detailed conical blue slate roofs + golden finials; crumble in stages 2 & 3)
-    const turretOffset = CASTLE_RADIUS - 5;
-    const crumbledCount = dmgStage === 3 ? 3 : dmgStage === 2 ? 1 : 0;
+    // 4 Corner Watchtower Spires around the round keep
+    const turretOffset = CASTLE_RADIUS - 1;
+    const crumbledCount = dmgStage >= 5 ? 4 : dmgStage === 4 ? 3 : dmgStage === 3 ? 2 : dmgStage === 2 ? 1 : 0;
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + Math.PI / 4;
       const tx = Math.cos(a) * turretOffset;
@@ -2168,85 +2695,125 @@
       ctx.save();
       ctx.translate(tx, ty);
 
-      // Tower shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      // Tower drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
       ctx.beginPath();
-      ctx.arc(2, 2.5, 12.5, 0, Math.PI * 2);
+      ctx.arc(3, 3.8, 20.5, 0, Math.PI * 2);
       ctx.fill();
 
       if (isCrumbled) {
         // Jagged crumbled masonry stump
         ctx.fillStyle = '#334155';
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         // Broken inner stone blocks
         ctx.fillStyle = '#475569';
-        ctx.fillRect(-5, -3, 4, 4);
-        ctx.fillRect(1, 1, 4, 3.5);
+        ctx.fillRect(-7.5, -4.5, 6, 5.8);
+        ctx.fillRect(1.5, 1, 6, 5);
 
-        if (dmgStage === 3) {
+        if (dmgStage >= 4) {
           const flick = 0.75 + 0.25 * Math.sin(time * 16 + i * 2);
           ctx.fillStyle = `rgba(249, 115, 22, ${0.85 * flick})`;
           ctx.beginPath();
-          ctx.arc(0, 0, 6 * flick, 0, Math.PI * 2);
+          ctx.arc(0, 0, 8.5 * flick, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = `rgba(253, 224, 71, ${0.9 * flick})`;
           ctx.beginPath();
-          ctx.arc(0, -1, 3 * flick, 0, Math.PI * 2);
+          ctx.arc(0, -1, 4.2 * flick, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        // Stone machicolation base ring
+        // Stone machicolation turret base ring
         ctx.fillStyle = dmgStage >= 2 ? '#94a3b8' : '#cbd5e1';
         ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 2.1;
         ctx.beginPath();
-        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.arc(0, 0, 19, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Conical royal blue roof
-        const roofGrad = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, 8.5);
-        roofGrad.addColorStop(0, '#3b82f6');
+        // Conical royal blue slate spire roof
+        const roofGrad = ctx.createRadialGradient(-4, -4, 1.5, 0, 0, 15);
+        roofGrad.addColorStop(0, '#60a5fa');
+        roofGrad.addColorStop(0.55, '#2563eb');
         roofGrad.addColorStop(1, '#1e3a8a');
         ctx.fillStyle = roofGrad;
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Radial roof shingle lines
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
-        ctx.lineWidth = 0.8;
-        for (let s = 0; s < 6; s++) {
-          const sa = (s / 6) * Math.PI * 2;
+        // Radial roof shingle ribs
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+        ctx.lineWidth = 1;
+        for (let s = 0; s < 8; s++) {
+          const sa = (s / 8) * Math.PI * 2;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(sa) * 8.5, Math.sin(sa) * 8.5);
+          ctx.lineTo(Math.cos(sa) * 15, Math.sin(sa) * 15);
           ctx.stroke();
         }
 
-        // Golden roof finial tip
+        // Gleaming golden spire finial tip
         ctx.fillStyle = '#fbbf24';
         ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 0.8;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+        ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Draw charming camp props around/beside the castle for each chosen perk
-    drawCastlePerkAddons();
+    // Diegetic Royal War-Map Table inside upper keep courtyard (Master Tactician perk)
+    if (activePerks.counter_mastery) {
+      ctx.save();
+      ctx.translate(0, -42);
+      const popLeft = perkPopTimers.counter_mastery || 0;
+      const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.25 : 1;
+      ctx.scale(bounce, bounce);
+      // Warm map-lantern glow
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Oak war table + parchment map
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-11, -5.5, 22, 11);
+      ctx.strokeRect(-11, -5.5, 22, 11);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(-9, -4, 18, 8);
+      // Tactical lines & pins
+      ctx.strokeStyle = 'rgba(180, 83, 9, 0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-7, 1);
+      ctx.quadraticCurveTo(0, -2.5, 7, 1.5);
+      ctx.stroke();
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(-4, 0.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(4, -0.8, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 1.5, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Diegetic Unit Selector Slots inside the Keep (Actual Unit Art + Key + Selection Highlight)
     for (const slot of KEEP_SLOTS) {
@@ -2322,313 +2889,1307 @@
     // Diegetic Gold Pile underneath 1, 2, 3 (1 coin = 1 gold = 1 troop)
     drawGoldPile();
 
-    // Crisp Castle Health Ring around outer parapet + percentage badge at bottom of keep
-    const ringR = CASTLE_RADIUS + 6.5;
-    const hpColor = hpRatio > 0.6 ? '#4ade80' : hpRatio > 0.3 ? '#fbbf24' : '#f87171';
-    ctx.save();
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
-    ctx.lineWidth = 4.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    if (hpRatio > 0) {
-      ctx.strokeStyle = castle.hitFlash > 0.15 ? '#ffffff' : hpColor;
-      ctx.lineWidth = 4.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hpRatio);
-      ctx.stroke();
-    }
-
-    // Compact percentage pill at bottom rim of keep
-    const hpPct = Math.ceil(hpRatio * 100);
-    const pillW = 42;
-    const pillH = 16;
-    const pillY = CASTLE_RADIUS - 1;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    ctx.strokeStyle = hpColor;
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.roundRect(-pillW / 2, pillY - pillH / 2, pillW, pillH, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = hpColor;
-    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${hpPct}%`, 0, pillY + 0.5);
-    ctx.restore();
-
     ctx.restore();
   }
 
-  function drawCastlePerkAddons() {
-    ctx.save();
-    const propR = CASTLE_RADIUS + 22;
+  // Shared crisp custom vector artwork for every perk (miniature detailed camp props)
+  function drawPerkArt(perkId) {
+    if (perkId === 'archer_power') {
+      // Bodkin Arrows — Detailed archery bullseye stand + fletched arrows + tiny quiver
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 1);
+      ctx.lineTo(-5, 8.5);
+      ctx.moveTo(0, 1);
+      ctx.lineTo(5, 8.5);
+      ctx.stroke();
 
-    const placeAt = (angle, drawFn) => {
+      // Straw backing rim
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, -0.5, 7.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Concentric target rings
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, -0.5, 5.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, -0.5, 3.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, -0.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, -0.5, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2 fletched arrows stuck in the bullseye
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -0.5);
+      ctx.lineTo(6.2, -5.5);
+      ctx.moveTo(-1.8, 1.2);
+      ctx.lineTo(3.5, -3.5);
+      ctx.stroke();
+      // White fletching feathers
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(5.2, -4.7);
+      ctx.lineTo(6.6, -3.8);
+      ctx.moveTo(5.2, -4.7);
+      ctx.lineTo(5.2, -6.4);
+      ctx.stroke();
+    } else if (perkId === 'volley_drills') {
+      // Relentless Drills — Oak stand + crossed steel blades with fullers, gold crossguards & pommels
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-6.5, 4, 13, 3.2);
+      ctx.strokeRect(-6.5, 4, 13, 3.2);
+
+      // Crossed polished blades
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-5.5, 4);
+      ctx.lineTo(5.8, -7.8);
+      ctx.moveTo(5.5, 4);
+      ctx.lineTo(-5.8, -7.8);
+      ctx.stroke();
+
+      // Subtle steel spine shadow
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-4, 2.5);
+      ctx.lineTo(4.5, -6.4);
+      ctx.moveTo(4, 2.5);
+      ctx.lineTo(-4.5, -6.4);
+      ctx.stroke();
+
+      // Golden crossguards & pommel studs
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-6.8, 1);
+      ctx.lineTo(-2.6, 5);
+      ctx.moveTo(6.8, 1);
+      ctx.lineTo(2.6, 5);
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(-6.2, 4.8, 1.3, 0, Math.PI * 2);
+      ctx.arc(6.2, 4.8, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'melee_power') {
+      // Sharpened Spears — Timber rack with twin steel pikes & heraldic kite shield
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-8, 1.5, 16, 3.6);
+      ctx.strokeRect(-8, 1.5, 16, 3.6);
+      [-5.2, 5.2].forEach((sx) => {
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(sx, 7);
+        ctx.lineTo(sx, -5.5);
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(sx, -9.8);
+        ctx.lineTo(sx - 2, -5);
+        ctx.lineTo(sx + 2, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+      // Royal blue kite shield with silver trim & gold chevron
+      ctx.fillStyle = '#2563eb';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, -5.8);
+      ctx.lineTo(4.8, -3);
+      ctx.lineTo(3.8, 2.8);
+      ctx.lineTo(0, 6.6);
+      ctx.lineTo(-3.8, 2.8);
+      ctx.lineTo(-4.8, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-2.4, 0.4);
+      ctx.lineTo(0, -2.2);
+      ctx.lineTo(2.4, 0.4);
+      ctx.stroke();
+    } else if (perkId === 'cavalry_power') {
+      // Heavy Barding — Detailed golden hay bale with straw texture & twine bindings
+      ctx.fillStyle = '#eab308';
+      ctx.strokeStyle = '#854d0e';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-7, -4, 14, 8.5);
+      ctx.strokeRect(-7, -4, 14, 8.5);
+      // Warm straw texture lines
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, -2);
+      ctx.lineTo(-3.5, -1.2);
+      ctx.moveTo(-1, 1.8);
+      ctx.lineTo(1.5, 2.6);
+      ctx.moveTo(3.5, -1.8);
+      ctx.lineTo(5.8, -0.8);
+      ctx.moveTo(-5, 2.4);
+      ctx.lineTo(-2.8, 1.6);
+      ctx.stroke();
+      // Twin binding ropes
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-3, -4);
+      ctx.lineTo(-3, 4.5);
+      ctx.moveTo(3, -4);
+      ctx.lineTo(3, 4.5);
+      ctx.stroke();
+    } else if (perkId === 'counter_mastery') {
+      // Master Tactician — Oak war table with detailed parchment map, river & tactical pins
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-8, -5, 16, 10.5);
+      ctx.strokeRect(-8, -5, 16, 10.5);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(-6.2, -3.5, 12.4, 7.6);
+      // Subtle map terrain line
+      ctx.strokeStyle = 'rgba(180, 83, 9, 0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-5, 1.5);
+      ctx.quadraticCurveTo(0, -1.5, 5, 1);
+      ctx.stroke();
+      // Tiny tactical pins with highlights
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(-2.6, 0.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(2.6, -0.6, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 1.6, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'swift_muster') {
+      // Forged Armor — Oak stump base + beveled iron anvil + glowing ember horseshoe
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-5.5, 2.5, 11, 4.2);
+      ctx.strokeRect(-5.5, 2.5, 11, 4.2);
+
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -3.2);
+      ctx.lineTo(6.5, -3.2);
+      ctx.lineTo(9.5, -0.5);
+      ctx.lineTo(4.5, 2.5);
+      ctx.lineTo(5.5, 4.5);
+      ctx.lineTo(-5.5, 4.5);
+      ctx.lineTo(-4.5, 2.5);
+      ctx.lineTo(-7.5, 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Metallic top bevel
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-5, -2.4, 9.5, 1.6);
+      // Tiny hot-forged orange spark glint on anvil face
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(-1, -3.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'war_drums') {
+      // War Drums — Pulsing crimson & gold drum with rim lacing & crossed drumsticks
+      const beat = 1 + 0.1 * Math.abs(Math.sin(time * 6));
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.4 * beat, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.3 * beat, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny crossed wooden drumsticks resting on drumhead
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -3.2);
+      ctx.lineTo(3.2, 2.2);
+      ctx.moveTo(3.2, -3.2);
+      ctx.lineTo(-3.2, 2.2);
+      ctx.stroke();
+    } else if (perkId === 'castle_repair') {
+      // Stonework & Repair — Hewn beveled ashlar stone blocks
+      ctx.fillStyle = '#94a3b8';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(-7, 0.5, 7, 5.5);
+      ctx.strokeRect(-7, 0.5, 7, 5.5);
+      ctx.fillRect(0, 0.5, 7, 5.5);
+      ctx.strokeRect(0, 0.5, 7, 5.5);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-3.8, -4.5, 7.6, 5);
+      ctx.strokeRect(-3.8, -4.5, 7.6, 5);
+      // Top bevel highlight
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(-3.2, -3.9, 6.4, 1.2);
+    } else if (perkId === 'tax_collectors') {
+      // Royal Treasury — Iron-banded oak treasure chest overflowing with gold coins
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(-7, -2.5, 14, 8.5);
+      ctx.strokeRect(-7, -2.5, 14, 8.5);
+      // Gleaming coin mound
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(-3, -1.8, 2.1, 0, Math.PI * 2);
+      ctx.arc(0, -2.4, 2.3, 0, Math.PI * 2);
+      ctx.arc(3, -1.8, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Golden lock clasp
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-1.5, 0.5, 3, 2.6);
+    } else if (perkId === 'quartermaster') {
+      // Quartermaster — Braced wooden supply crate + iron-hooped barrel
+      ctx.fillStyle = '#b45309';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(-8, -4, 8, 8);
+      ctx.strokeRect(-8, -4, 8, 8);
+      // Diagonal crate brace
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -3.5);
+      ctx.lineTo(-0.5, 3.5);
+      ctx.stroke();
+      // Oak barrel beside crate with steel hoop
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#451a03';
+      ctx.beginPath();
+      ctx.arc(4.5, 0, 4.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(4.5, 0, 2.8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Subtle living environmental ground vignette drawn around each placed perk on the castle grounds
+  function drawPerkEnvironment(perkId) {
+    if (perkId === 'archer_power') {
+      // Trampled archery range patch + leather quiver + stray arrow in grass
+      ctx.fillStyle = 'rgba(120, 96, 62, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 16, 11, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Tiny leather quiver beside stand
+      ctx.fillStyle = '#7c2d12';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 0.8;
+      ctx.fillRect(-11, 0, 3.2, 6);
+      ctx.strokeRect(-11, 0, 3.2, 6);
+      // Stray arrow stuck in grass nearby
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(9, 5);
+      ctx.lineTo(13, 1);
+      ctx.stroke();
+    } else if (perkId === 'volley_drills') {
+      // Sandy sparring yard ring + practice dummy post
+      ctx.fillStyle = 'rgba(180, 148, 96, 0.32)';
+      ctx.strokeStyle = 'rgba(120, 96, 62, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 16, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Tiny wooden sparring post
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(10, -5, 2.4, 9);
+      ctx.fillRect(7.5, -3, 7.4, 2);
+    } else if (perkId === 'melee_power') {
+      // Cobblestone armory pad + spinning whetstone wheel
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.4)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 16, 11, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(-11, 3, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Occasional whetstone glint
+      if (Math.sin(time * 9) > 0.65) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(-10, 0.5, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (perkId === 'cavalry_power') {
+      // Straw-strewn paddock + wooden fence posts + tiny water trough
+      ctx.fillStyle = 'rgba(133, 94, 48, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 17, 12, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Scattered golden straw wisps
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-12, 6);
+      ctx.lineTo(-8, 7.5);
+      ctx.moveTo(8, -5);
+      ctx.lineTo(12, -3.5);
+      ctx.moveTo(6, 7);
+      ctx.lineTo(10, 6);
+      ctx.stroke();
+      // Tiny water trough
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-13, -5, 6, 3.5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-12, -4.2, 4, 1.9);
+    } else if (perkId === 'counter_mastery') {
+      // Command ground mat + fluttering blue & gold pennant + warm lantern glow
+      ctx.fillStyle = 'rgba(30, 58, 138, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 16, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Tiny fluttering banner flag on pole
+      const waveFlag = Math.sin(time * 6) * 1.4;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(11, 6);
+      ctx.lineTo(11, -8);
+      ctx.stroke();
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.moveTo(11, -8);
+      ctx.lineTo(17, -6 + waveFlag);
+      ctx.lineTo(11, -3.5);
+      ctx.closePath();
+      ctx.fill();
+      // Warm glowing lantern on table corner
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+      ctx.beginPath();
+      ctx.arc(-10, -4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(-10, -4, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'swift_muster') {
+      // Charred smithy cinder pad + glowing mini brick forge hearth + quench bucket
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 17, 12, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Mini brick hearth with flickering orange coals
+      const coal = 0.72 + 0.28 * Math.sin(time * 12);
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 0.9;
+      ctx.fillRect(-14, -5, 6.5, 6.5);
+      ctx.strokeRect(-14, -5, 6.5, 6.5);
+      ctx.fillStyle = `rgba(249, 115, 22, ${coal})`;
+      ctx.beginPath();
+      ctx.arc(-10.8, -1.8, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(253, 224, 71, ${coal})`;
+      ctx.beginPath();
+      ctx.arc(-10.8, -1.8, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Quench water bucket
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(11.5, 3, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(11.5, 3, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'war_drums') {
+      // Ceremonial stone circle + rippling soundwave ring + twin red war pennants
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.22)';
+      ctx.beginPath();
+      ctx.arc(0, 1, 14, 0, Math.PI * 2);
+      ctx.fill();
+      const waveR = 9 + ((time * 16) % 10);
+      const waveA = Math.max(0, 1 - (waveR - 9) / 10) * 0.45;
+      ctx.strokeStyle = `rgba(251, 191, 36, ${waveA})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+      // Tiny crimson pennant beside drum
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-11, 5);
+      ctx.lineTo(-11, -7);
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-11, -7);
+      ctx.lineTo(-6, -5 + Math.sin(time * 7) * 1.1);
+      ctx.lineTo(-11, -3);
+      ctx.closePath();
+      ctx.fill();
+    } else if (perkId === 'castle_repair') {
+      // Pale quarry dust patch + timber plank + scattered chiseled stone chips
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 16, 11, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Timber scaffold plank
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(-13, 4.5, 9, 2.2);
+      // Chiseled stone chips
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(9, -3, 2.6, 2);
+      ctx.fillRect(11, 3, 2.2, 1.8);
+      ctx.fillRect(-10, -5, 2.2, 1.8);
+    } else if (perkId === 'tax_collectors') {
+      // Royal crimson rug under the chest + spilled glinting gold coins on the grass
+      ctx.fillStyle = 'rgba(153, 27, 27, 0.45)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.fillRect(-12, -6, 24, 15);
+      ctx.strokeRect(-12, -6, 24, 15);
+      // Stray gold coins glinting nearby
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(-10, 7, 1.5, 0, Math.PI * 2);
+      ctx.arc(10.5, -4, 1.4, 0, Math.PI * 2);
+      ctx.arc(11.5, 6, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (perkId === 'quartermaster') {
+      // Packed dirt supply pad + stacked flour sacks + coiled rope
+      ctx.fillStyle = 'rgba(120, 96, 62, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 17, 12, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Twin little grain sacks
+      ctx.fillStyle = '#d6d3d1';
+      ctx.strokeStyle = '#78716c';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(-11, 3, 3.2, 2.3, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-9.5, -0.5, 2.8, 2.1, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Coiled rope ring
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(11, 4, 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Helper: feathered organic ground patch + worn dirt footpath connecting a structure to the castle
+  function drawOrganicGroundBlend(rx, ry, radiusX, radiusY, rotAngle, innerColor, midColor) {
+    // 1. Subtle worn footpath linking the castle wall out to this site
+    const pathAngle = Math.atan2(ry - centerY, rx - centerX);
+    const startR = CASTLE_RADIUS + Math.min(3, activePerks.castle_repair || 0) * 13 - 2;
+    const endR = Math.hypot(rx - centerX, ry - centerY) - 12;
+    if (endR > startR) {
       ctx.save();
-      ctx.translate(Math.cos(angle) * propR, Math.sin(angle) * propR);
-      // Subtle ground shadow under each prop
+      ctx.strokeStyle = 'rgba(104, 94, 68, 0.15)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(centerX + Math.cos(pathAngle) * startR, centerY + Math.sin(pathAngle) * startR);
+      const midR = (startR + endR) * 0.5;
+      const curveOff = Math.sin(pathAngle * 3) * 0.08;
+      ctx.quadraticCurveTo(
+        centerX + Math.cos(pathAngle + curveOff) * midR,
+        centerY + Math.sin(pathAngle + curveOff) * midR,
+        centerX + Math.cos(pathAngle) * endR,
+        centerY + Math.sin(pathAngle) * endR
+      );
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(122, 110, 78, 0.12)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Softly feathered radial earth blend (zero hard box edges!)
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(rotAngle);
+    ctx.scale(1, radiusY / Math.max(1, radiusX));
+    const g = ctx.createRadialGradient(0, 0, radiusX * 0.15, 0, 0, radiusX);
+    g.addColorStop(0, innerColor);
+    g.addColorStop(0.58, midColor);
+    g.addColorStop(1, 'rgba(54, 77, 50, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, radiusX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Helper: tiny meadow grass tufts & pebbles tucked around structure edges so they sit IN the grass
+  function drawEdgeTufts(points) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120, 178, 96, 0.42)';
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    for (const [tx, ty] of points) {
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - 2.2, ty - 3.8);
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + 2.0, ty - 3.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 1. ARCHERY RANGE — Feathered earthen shooting lane tucked into the meadow with timber awning & straw berm
+  function drawArcheryRange() {
+    const angle = PERK_ANGLES.archer_power;
+    const baseDist = getCastlePropRadius() + 44;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.archer_power || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 52, 30, angle, 'rgba(122, 104, 68, 0.42)', 'rgba(98, 92, 58, 0.22)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(angle);
+    ctx.scale(bounce, bounce);
+
+    const len = 70;
+    const halfL = len / 2;
+    const halfW = 21;
+
+    // Subtle worn foot-trampled shooting lanes (soft, no hard rectangle)
+    [-11, 0, 11].forEach((ly) => {
+      ctx.strokeStyle = 'rgba(146, 126, 86, 0.22)';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-halfL + 6, ly);
+      ctx.lineTo(halfL - 8, ly);
+      ctx.stroke();
+    });
+
+    // Natural timber stake & slack rope boundaries
+    [-halfW, halfW].forEach((fy) => {
+      ctx.strokeStyle = 'rgba(168, 134, 86, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-halfL + 5, fy);
+      ctx.lineTo(halfL - 5, fy);
+      ctx.stroke();
+      ctx.fillStyle = '#6b4220';
+      ctx.strokeStyle = '#3b1f0b';
+      ctx.lineWidth = 0.8;
+      [-halfL + 5, -10, 10, halfL - 5].forEach((px) => {
+        ctx.beginPath();
+        ctx.arc(px, fy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    });
+
+    // Timber firing shelter with weathered cedar/slate pitched roof & soft drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.roundRect(-halfL - 2, -halfW + 4, 11, (halfW - 4) * 2 + 2, 2);
+    ctx.fill();
+    ctx.fillStyle = '#5c4028';
+    ctx.strokeStyle = '#291a0e';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(-halfL - 4, -halfW + 3, 9.5, (halfW - 3) * 2, 2);
+    ctx.fill();
+    ctx.stroke();
+    // Roof ridge line
+    ctx.strokeStyle = '#8b6340';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-halfL + 0.8, -halfW + 4);
+    ctx.lineTo(-halfL + 0.8, halfW - 4);
+    ctx.stroke();
+
+    // Small arrow barrel beside firing line
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#3b1f0b';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(-halfL + 8, 2, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Grassy earthen backstop berm behind the targets (blends into meadow)
+    ctx.fillStyle = 'rgba(42, 62, 38, 0.78)';
+    ctx.beginPath();
+    ctx.ellipse(halfL + 4, 0, 8, halfW + 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b4832c';
+    ctx.strokeStyle = '#6b4714';
+    ctx.lineWidth = 1;
+    [-11, 0, 11].forEach((sy) => {
+      ctx.fillRect(halfL - 1, sy - 4.8, 6.5, 9.6);
+      ctx.strokeRect(halfL - 1, sy - 4.8, 6.5, 9.6);
+    });
+
+    // 3 Archery straw targets
+    const targetYs = [-11, 0, 11];
+    targetYs.forEach((ty, ti) => {
+      ctx.save();
+      ctx.translate(halfL - 6, ty);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(1, 5, 9, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(2, 2, 4.5, 5.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      drawFn();
+      ctx.fillStyle = '#c4902e';
+      ctx.strokeStyle = '#6b4714';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.0, 5.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath();
+      ctx.ellipse(-0.5, 0, 2.9, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.ellipse(-0.7, 0, 1.8, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(-0.9, 0, 0.8, 1.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Stuck practice arrows
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-0.8, ti === 1 ? -0.4 : 0.5);
+      ctx.lineTo(-6.5, ti === 1 ? -1.8 : 1.5);
+      ctx.stroke();
       ctx.restore();
-    };
+    });
 
-    // 1. Bodkin Arrows — Archery bullseye target stand with stuck arrows (ENE)
-    if (activePerks.archer_power) {
-      placeAt(-0.35, () => {
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 2);
-        ctx.lineTo(-5, 9);
-        ctx.moveTo(0, 2);
-        ctx.lineTo(5, 9);
-        ctx.stroke();
+    // Ambient practice arrow flying down the range
+    const cycle = (time * 0.42) % 1;
+    if (cycle < 0.24) {
+      const t = cycle / 0.24;
+      const ay = targetYs[Math.floor(time * 0.42) % 3];
+      const ax = -halfL + 9 + t * (len - 17);
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(ax - 6, ay);
+      ctx.lineTo(ax + 3, ay);
+      ctx.stroke();
+    }
 
-        ctx.fillStyle = '#f8fafc';
-        ctx.strokeStyle = '#92400e';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+    drawEdgeTufts([[-halfL - 6, -halfW + 1], [halfL + 9, -12], [halfL + 10, 8], [2, halfW + 4]]);
+    ctx.restore();
+  }
 
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(0, 0, 4.8, 0, Math.PI * 2);
-        ctx.fill();
+  // 2. CAVALRY STABLES & PADDOCK — Soft muddy-grass paddock with thatched stable, grazing horse & trough
+  function drawCavalryStables() {
+    const angle = PERK_ANGLES.cavalry_power;
+    const baseDist = getCastlePropRadius() + 44;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.cavalry_power || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
 
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath();
-        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+    drawOrganicGroundBlend(rx, ry, 46, 36, angle, 'rgba(112, 86, 52, 0.44)', 'rgba(84, 78, 48, 0.2)');
 
-        ctx.fillStyle = '#dc2626';
-        ctx.beginPath();
-        ctx.arc(0, 0, 1.1, 0, Math.PI * 2);
-        ctx.fill();
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(angle);
+    ctx.scale(bounce, bounce);
 
-        ctx.strokeStyle = '#fef08a';
+    // Organic polygonal timber fence around the paddock
+    const fencePts = [
+      [-14, -20], [10, -22], [28, -14], [30, 6], [20, 21], [-6, 22], [-14, 16],
+    ];
+    ctx.strokeStyle = '#7c4a21';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    fencePts.forEach(([fx, fy], i) => (i === 0 ? ctx.moveTo(fx, fy) : ctx.lineTo(fx, fy)));
+    ctx.stroke();
+    ctx.fillStyle = '#5c3415';
+    ctx.strokeStyle = '#2e1808';
+    ctx.lineWidth = 0.8;
+    fencePts.forEach(([fx, fy]) => {
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Weathered timber-and-thatch stable barn with directional shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    ctx.beginPath();
+    ctx.roundRect(-30, -17, 19, 36, 3);
+    ctx.fill();
+    ctx.fillStyle = '#8b5e2e';
+    ctx.strokeStyle = '#3b240c';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-32, -19, 18, 36, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Pitched thatch ridge + subtle thatch texture lines
+    ctx.strokeStyle = '#c4903e';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-23, -18);
+    ctx.lineTo(-23, 16);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(59, 36, 12, 0.35)';
+    ctx.lineWidth = 0.8;
+    for (let y = -13; y <= 12; y += 5) {
+      ctx.beginPath();
+      ctx.moveTo(-31, y);
+      ctx.lineTo(-15, y);
+      ctx.stroke();
+    }
+
+    // Grazing brown warhorse inside the paddock! (gently swaying head)
+    const sway = Math.sin(time * 2.2) * 0.08;
+    ctx.save();
+    ctx.translate(6, -3);
+    ctx.rotate(0.45 + sway);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(1.5, 2, 9, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7c4a21';
+    ctx.strokeStyle = '#291709';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-7, -3.6, 13, 7.2, 3.6);
+    ctx.fill();
+    ctx.stroke();
+    // Horse head
+    ctx.beginPath();
+    ctx.ellipse(7.2, 0, 3.2, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Small hay bale & wooden water trough
+    ctx.fillStyle = '#ca9a24';
+    ctx.strokeStyle = '#6b4c0e';
+    ctx.lineWidth = 0.9;
+    ctx.fillRect(14, -15, 9, 6);
+    ctx.strokeRect(14, -15, 9, 6);
+
+    ctx.fillStyle = '#5c3415';
+    ctx.strokeStyle = '#291709';
+    ctx.lineWidth = 0.9;
+    ctx.fillRect(0, 12, 14, 5.2);
+    ctx.strokeRect(0, 12, 14, 5.2);
+    ctx.fillStyle = '#4f7d8c';
+    ctx.fillRect(1.4, 13.3, 11.2, 2.6);
+
+    drawEdgeTufts([[-34, -10], [26, -18], [26, 15], [-16, 23]]);
+    ctx.restore();
+  }
+
+  // 3. WAR DRUM STAGE — Weathered circular stone plinth blended with grass, twin flickering braziers & battle drum
+  function drawWarDrumStage() {
+    const angle = PERK_ANGLES.war_drums;
+    const baseDist = getCastlePropRadius() + 40;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.war_drums || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 34, 34, 0, 'rgba(92, 82, 62, 0.36)', 'rgba(66, 74, 50, 0.16)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.scale(bounce, bounce);
+
+    // Subtle rippling soundwave ring over the grass
+    const waveR = 14 + ((time * 20) % 22);
+    const waveA = Math.max(0, 1 - (waveR - 14) / 22) * 0.32;
+    ctx.strokeStyle = `rgba(251, 191, 36, ${waveA})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Soft stone ring shadow + weathered cobblestone plinth
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.arc(2.5, 3, 19.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#525f70';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Radial flagstone joints on plinth
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+      ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18);
+      ctx.stroke();
+    }
+
+    // Central crimson & gold battle drum
+    const beat = 1 + 0.09 * Math.abs(Math.sin(time * 6));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.arc(1.5, 2, 9.5 * beat, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8c2d2d';
+    ctx.strokeStyle = '#b47824';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9 * beat, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#cbbd9c';
+    ctx.strokeStyle = '#78481c';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.2 * beat, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#6b3e18';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-4, -4); ctx.lineTo(4, 3);
+    ctx.moveTo(4, -4); ctx.lineTo(-4, 3);
+    ctx.stroke();
+
+    // Twin iron braziers casting warm amber glow onto the grass
+    [-19, 19].forEach((bx, bi) => {
+      const flick = 0.78 + 0.22 * Math.sin(time * 13 + bi * 2.1);
+      ctx.fillStyle = `rgba(249, 115, 22, ${0.18 * flick})`;
+      ctx.beginPath();
+      ctx.arc(bx, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(bx, 0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgba(249, 115, 22, ${0.9 * flick})`;
+      ctx.beginPath();
+      ctx.arc(bx, 0, 2.2 * flick, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(bx, -0.4, 1.0 * flick, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    drawEdgeTufts([[-14, -15], [14, -16], [12, 16], [-13, 15]]);
+    ctx.restore();
+  }
+
+  // 4. SUPPLY DEPOT — Soft dirt wagon-yard with pitched canvas pavilion, supply cart, crates & barrels
+  function drawSupplyDepot() {
+    const angle = PERK_ANGLES.quartermaster;
+    const baseDist = getCastlePropRadius() + 44;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.quartermaster || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 44, 34, angle + Math.PI / 2, 'rgba(116, 98, 66, 0.4)', 'rgba(84, 82, 52, 0.18)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.scale(bounce, bounce);
+
+    // Pitched weathered canvas pavilion with soft shadow & guy-ropes
+    ctx.strokeStyle = 'rgba(214, 211, 209, 0.35)';
+    ctx.lineWidth = 0.8;
+    [[-27, -18, -32, -22], [-27, 12, -32, 16], [-4, -18, 1, -22]].forEach(([x1, y1, x2, y2]) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    });
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.beginPath();
+    ctx.roundRect(-25, -14, 23, 29, 2);
+    ctx.fill();
+    ctx.fillStyle = '#9e9786';
+    ctx.strokeStyle = '#4c4940';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-27, -16, 23, 29, 2);
+    ctx.fill();
+    ctx.stroke();
+    // Soft roof shading on one slope + subtle muted slate-blue trim
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+    ctx.fillRect(-15.5, -15.5, 11, 28);
+    ctx.fillStyle = '#3b557a';
+    ctx.fillRect(-26.5, -3.5, 22, 3.2);
+
+    // Wooden supply crates & oak barrels loosely clustered on the dirt
+    [[4, -12], [14, -9], [7, 0]].forEach(([cx, cy], i) => {
+      ctx.save();
+      ctx.translate(cx + 4, cy + 4);
+      ctx.rotate((i - 1) * 0.12);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(-3, -2.5, 8.5, 8.5);
+      ctx.fillStyle = '#9a5a22';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-4.2, -4.2, 8.4, 8.4);
+      ctx.strokeRect(-4.2, -4.2, 8.4, 8.4);
+      ctx.strokeStyle = '#6b3a12';
+      ctx.beginPath();
+      ctx.moveTo(-3.5, -3.5);
+      ctx.lineTo(3.5, 3.5);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    [[19, 5], [12, 11], [21, 13]].forEach(([bx, by]) => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      ctx.beginPath();
+      ctx.arc(bx + 1.2, by + 1.5, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7c3f14';
+      ctx.strokeStyle = '#3b1c08';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(bx, by, 4.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.6, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    drawEdgeTufts([[-29, 15], [24, -12], [25, 16], [0, 16]]);
+    ctx.restore();
+  }
+
+  // 5. SPARRING ARENA — Feathered sandy training circle with wooden posts, sparring dummies & timber bench
+  function drawSparringArena() {
+    const angle = PERK_ANGLES.volley_drills;
+    const baseDist = getCastlePropRadius() + 44;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.volley_drills || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 38, 38, 0, 'rgba(164, 136, 92, 0.44)', 'rgba(116, 106, 68, 0.22)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.scale(bounce, bounce);
+
+    // Rope-and-post circular sparring ring
+    ctx.strokeStyle = 'rgba(168, 134, 86, 0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#6b3e18';
+    ctx.strokeStyle = '#361e0a';
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 8; i++) {
+      const pa = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(pa) * 23, Math.sin(pa) * 23, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Two wooden straw-stuffed sparring dummies inside the sand ring
+    [[-8, -5], [8, 6]].forEach(([dx, dy]) => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(dx + 2, dy + 2.5, 5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(dx - 5.5, dy);
+      ctx.lineTo(dx + 5.5, dy);
+      ctx.stroke();
+      ctx.fillStyle = '#ca9a24';
+      ctx.strokeStyle = '#5c3415';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Small timber weapons rack leaning on upper rim
+    ctx.fillStyle = '#5c3415';
+    ctx.fillRect(-8, -20, 16, 3.2);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -17); ctx.lineTo(-4, -24);
+    ctx.moveTo(0, -17); ctx.lineTo(0, -25);
+    ctx.moveTo(4, -17); ctx.lineTo(4, -24);
+    ctx.stroke();
+
+    drawEdgeTufts([[-24, -12], [23, -14], [22, 16], [-21, 18]]);
+    ctx.restore();
+  }
+
+  // 6. BLACKSMITH FORGE — Sooty-earth smithy clearing, stone furnace with warm firelight, anvil & quench barrel
+  function drawBlacksmithForge() {
+    const angle = PERK_ANGLES.swift_muster;
+    const baseDist = getCastlePropRadius() + 44;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.swift_muster || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 42, 34, angle + Math.PI / 2, 'rgba(42, 46, 52, 0.5)', 'rgba(54, 62, 50, 0.22)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.scale(bounce, bounce);
+
+    // Warm orange firelight pool on the dark smithy dirt
+    const coal = 0.74 + 0.26 * Math.sin(time * 12);
+    ctx.fillStyle = `rgba(249, 115, 22, ${0.18 * coal})`;
+    ctx.beginPath();
+    ctx.arc(-8, -2, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stone masonry forge furnace & chimney stack
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+    ctx.beginPath();
+    ctx.roundRect(-23, -13, 19, 27, 3);
+    ctx.fill();
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-25, -15, 19, 27, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Square stone chimney cap
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-23, -12, 9, 9);
+    ctx.strokeRect(-23, -12, 9, 9);
+
+    // Glowing furnace hearth opening
+    ctx.fillStyle = `rgba(249, 115, 22, ${coal})`;
+    ctx.beginPath();
+    ctx.arc(-11, -1, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(253, 224, 71, ${coal})`;
+    ctx.beginPath();
+    ctx.arc(-11, -1, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Heavy iron anvil on an oak stump
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(8, 3, 7, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6b4220';
+    ctx.beginPath();
+    ctx.arc(6.5, 1, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, -1.5);
+    ctx.lineTo(10.5, -1.5);
+    ctx.lineTo(14, 0.5);
+    ctx.lineTo(10, 2.8);
+    ctx.lineTo(0, 2.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(2, -0.8, 7.5, 1.3);
+
+    // Quench water barrel & coal heap
+    ctx.fillStyle = '#6b3e18';
+    ctx.strokeStyle = '#291709';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(18, 9, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#4f7d8c';
+    ctx.beginPath();
+    ctx.arc(18, 9, 2.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(17, -10, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawEdgeTufts([[-28, 12], [23, -12], [22, 15]]);
+    ctx.restore();
+  }
+
+  // 7. PIKE ARMORY — Feathered cobblestone yard with royal-blue slate barracks shed & grounded pike racks
+  function drawPikeArmory() {
+    const angle = PERK_ANGLES.melee_power;
+    const baseDist = getCastlePropRadius() + 44;
+    const rx = centerX + Math.cos(angle) * baseDist;
+    const ry = centerY + Math.sin(angle) * baseDist;
+    const popLeft = perkPopTimers.melee_power || 0;
+    const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.12 : 1;
+
+    drawOrganicGroundBlend(rx, ry, 44, 32, angle + Math.PI / 2, 'rgba(84, 94, 106, 0.42)', 'rgba(64, 78, 66, 0.18)');
+
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.scale(bounce, bounce);
+
+    // Subtle scattered cobblestone pavers in the yard
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    [[-14, 6], [-4, 9], [8, 7], [16, 4], [-10, 12], [3, 13]].forEach(([px, py]) => {
+      ctx.fillRect(px, py, 5.5, 3.5);
+    });
+
+    // Muted weathered slate armory shed blending into the grounds
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+    ctx.beginPath();
+    ctx.roundRect(-22, -14, 46, 15, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#3a4e6b';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(-24, -16, 46, 14, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    // Pitched roof ridge & lighter upper slope
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.fillRect(-23, -15, 44, 6);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-23, -9);
+    ctx.lineTo(21, -9);
+    ctx.stroke();
+
+    // Two timber spear-and-shield racks standing out front
+    [-11, 10].forEach((sx) => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(sx - 6, 4.5, 13, 3.2);
+      ctx.fillStyle = '#6b3e18';
+      ctx.fillRect(sx - 6.5, 3, 13, 2.8);
+      // 3 upright weathered steel pikes
+      [-4, 0, 4].forEach((ox) => {
+        ctx.strokeStyle = '#94a3b8';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(6, -5);
-        ctx.moveTo(-2, 2);
-        ctx.lineTo(3, -3);
+        ctx.moveTo(sx + ox, 5);
+        ctx.lineTo(sx + ox, -4);
         ctx.stroke();
       });
-    }
+      // Muted slate-blue kite shield leaning on rack
+      ctx.fillStyle = '#3b557a';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(sx, 5.5, 3.4, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
 
-    // 2. Relentless Drills (⚔️) — Crossed steel swords on training stand (WNW)
-    if (activePerks.volley_drills) {
-      placeAt(Math.PI + 0.35, () => {
-        // Wooden stand base
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(-6, 4, 12, 3.5);
-        // Crossed steel blades
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(-6, 4);
-        ctx.lineTo(6, -8);
-        ctx.moveTo(6, 4);
-        ctx.lineTo(-6, -8);
-        ctx.stroke();
-        // Golden crossguards
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-7, 1);
-        ctx.lineTo(-3, 5);
-        ctx.moveTo(7, 1);
-        ctx.lineTo(3, 5);
-        ctx.stroke();
-      });
-    }
+    drawEdgeTufts([[-26, -10], [24, -8], [22, 11], [-22, 12]]);
+    ctx.restore();
+  }
 
-    // 3. Sharpened Spears (🛡️) — Shield & spear weapon rack (NNE)
-    if (activePerks.melee_power) {
-      placeAt(-1.05, () => {
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(-8, 1, 16, 4);
-        [-5, 5].forEach((sx) => {
-          ctx.strokeStyle = '#b45309';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.moveTo(sx, 7);
-          ctx.lineTo(sx, -6);
-          ctx.stroke();
-          ctx.fillStyle = '#e2e8f0';
-          ctx.beginPath();
-          ctx.moveTo(sx, -10);
-          ctx.lineTo(sx - 2.2, -5);
-          ctx.lineTo(sx + 2.2, -5);
-          ctx.closePath();
-          ctx.fill();
-        });
-        // Blue & silver kite shield mounted center
-        ctx.fillStyle = '#3b82f6';
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.lineTo(5, -3);
-        ctx.lineTo(4, 3);
-        ctx.lineTo(0, 7);
-        ctx.lineTo(-4, 3);
-        ctx.lineTo(-5, -3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
-    }
-
-    // 4. Heavy Barding — Hay bale & hitching rail for cavalry (SSE)
-    if (activePerks.cavalry_power) {
-      placeAt(1.05, () => {
-        // Golden hay bale
-        ctx.fillStyle = '#eab308';
-        ctx.strokeStyle = '#a16207';
-        ctx.lineWidth = 1.3;
-        ctx.fillRect(-7, -4, 14, 9);
-        ctx.strokeRect(-7, -4, 14, 9);
-        // Binding ropes
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-3, -4);
-        ctx.lineTo(-3, 5);
-        ctx.moveTo(3, -4);
-        ctx.lineTo(3, 5);
-        ctx.stroke();
-      });
-    }
-
-    // 5. Master Tactician — Strategy war table with battle map & pins (NNW)
-    if (activePerks.counter_mastery) {
-      placeAt(-2.1, () => {
-        ctx.fillStyle = '#78350f';
-        ctx.strokeStyle = '#451a03';
-        ctx.lineWidth = 1.3;
-        ctx.fillRect(-8, -5, 16, 11);
-        ctx.strokeRect(-8, -5, 16, 11);
-        // Parchment map
-        ctx.fillStyle = '#fef3c7';
-        ctx.fillRect(-6, -3.5, 12, 8);
-        // Tiny tactical pins
-        ctx.fillStyle = '#3b82f6';
-        ctx.beginPath();
-        ctx.arc(-2.5, 0.5, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(2.5, -0.5, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    // 6. Swift Muster — Blacksmith anvil (ESE)
-    if (activePerks.swift_muster) {
-      placeAt(0.35, () => {
-        ctx.fillStyle = '#475569';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(-8, -3);
-        ctx.lineTo(7, -3);
-        ctx.lineTo(10, 0);
-        ctx.lineTo(5, 3);
-        ctx.lineTo(6, 6);
-        ctx.lineTo(-6, 6);
-        ctx.lineTo(-5, 3);
-        ctx.lineTo(-8, 1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        // Metallic sheen
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(-5, -2, 10, 2);
-      });
-    }
-
-    // 7. War Drums — Pulsing red & gold war drum on stand (S)
-    if (activePerks.war_drums) {
-      placeAt(Math.PI / 2, () => {
-        const beat = 1 + 0.12 * Math.abs(Math.sin(time * 6));
-        ctx.fillStyle = '#dc2626';
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 6.5 * beat, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#fef3c7';
-        ctx.beginPath();
-        ctx.arc(0, 0, 4.2 * beat, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    // 8. Stonework & Repair — Cut mason stone blocks (WSW)
-    if (activePerks.castle_repair) {
-      placeAt(Math.PI - 0.35, () => {
-        ctx.fillStyle = '#94a3b8';
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(-7, 0, 7, 6);
-        ctx.strokeRect(-7, 0, 7, 6);
-        ctx.fillRect(0, 0, 7, 6);
-        ctx.strokeRect(0, 0, 7, 6);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(-3.5, -5, 7, 5);
-        ctx.strokeRect(-3.5, -5, 7, 5);
-      });
-    }
-
-    // 9. Royal Treasury — Open gold treasure chest (SSW)
-    if (activePerks.tax_collectors) {
-      placeAt(2.1, () => {
-        ctx.fillStyle = '#78350f';
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 1.4;
-        ctx.fillRect(-7, -3, 14, 9);
-        ctx.strokeRect(-7, -3, 14, 9);
-        // Gleaming gold inside
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(-5, -2, 10, 4);
-      });
-    }
-
-    // 10. Quartermaster — Supply crate & barrel cluster (N)
-    if (activePerks.quartermaster) {
-      placeAt(-Math.PI / 2, () => {
-        ctx.fillStyle = '#b45309';
-        ctx.strokeStyle = '#451a03';
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(-8, -4, 8, 8);
-        ctx.strokeRect(-8, -4, 8, 8);
-        // Barrel beside crate
-        ctx.fillStyle = '#92400e';
-        ctx.beginPath();
-        ctx.arc(4.5, 0, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.arc(4.5, 0, 2.8, 0, Math.PI * 2);
-        ctx.stroke();
-      });
-    }
-
+  function drawCastlePerkLandscape() {
+    // Soft atmospheric opacity so landscape structures sit naturally in the meadow beneath active combat
+    ctx.save();
+    ctx.globalAlpha = 0.74;
+    if (activePerks.archer_power) drawArcheryRange();
+    if (activePerks.cavalry_power) drawCavalryStables();
+    if (activePerks.war_drums) drawWarDrumStage();
+    if (activePerks.quartermaster) drawSupplyDepot();
+    if (activePerks.volley_drills) drawSparringArena();
+    if (activePerks.swift_muster) drawBlacksmithForge();
+    if (activePerks.melee_power) drawPikeArmory();
     ctx.restore();
   }
 
@@ -2659,6 +4220,40 @@
 
   function drawGoldPile() {
     ctx.save();
+
+    // Diegetic Royal Treasury upgrade directly beneath & around the keep's gold pile!
+    if (activePerks.tax_collectors) {
+      const popLeft = perkPopTimers.tax_collectors || 0;
+      const bounce = popLeft > 0 ? 1 + Math.sin((1 - popLeft / 0.3) * Math.PI) * 0.2 : 1;
+      ctx.save();
+      ctx.translate(0, 27);
+      ctx.scale(bounce, bounce);
+      // Ornate royal crimson velvet treasury rug with double gold trim
+      ctx.fillStyle = 'rgba(153, 27, 27, 0.72)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 17.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 30, 14.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Tiny gilded corner strongbox accents left & right
+      [-26, 26].forEach((cx) => {
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1;
+        ctx.fillRect(cx - 4, -3, 8, 6);
+        ctx.strokeRect(cx - 4, -3, 8, 6);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(cx - 1, -0.5, 2, 2);
+      });
+      ctx.restore();
+    }
+
     // Strong red warning pulse on treasury floor if player tries to spend without enough gold
     if (castle.goldFlash > 0.05) {
       ctx.fillStyle = `rgba(239, 68, 68, ${castle.goldFlash * 0.55})`;
@@ -2944,6 +4539,53 @@
     }
   }
 
+  function drawCoins() {
+    for (const c of coins) {
+      const bob = c.collecting ? 0 : Math.sin(time * 5.5 + c.x * 0.1) * 2;
+      const pulse = 0.55 + 0.45 * Math.sin(time * 6 + c.y * 0.1);
+      const r = 7.2;
+
+      ctx.save();
+      ctx.translate(c.x, c.y + bob);
+
+      // Warm golden glow halo so coins pop against the grass
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.18 + pulse * 0.16})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(1.2, 4.5 - bob * 0.4, r * 0.85, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Coin body
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner stamped rim
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Specular glint
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.3, -r * 0.3, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function drawProjectiles() {
     ctx.lineCap = 'round';
     for (const p of projectiles) {
@@ -2974,10 +4616,20 @@
       const alpha = Math.max(0, pt.life / pt.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (pt.kind === 'brick') {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+        ctx.fillStyle = pt.color;
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 0.8;
+        ctx.fillRect(-pt.w / 2, -pt.h / 2, pt.w, pt.h);
+        ctx.strokeRect(-pt.w / 2, -pt.h / 2, pt.w, pt.h);
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
@@ -3055,27 +4707,33 @@
       if (isNewWaveUnit || (tutorialPause && tutorialPause.spawn === sp)) {
         const counterType = spec.losesTo;
         const counterSpec = UNIT_TYPES[counterType];
-        const helperLabel = `[${spec.counteredByKey}] ${spec.counteredByName}`;
-        const pillY = wy > height - 96 ? -r - 18 : r + 16;
+        const helperLabel = spec.counterAction;
         ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
         const textW = ctx.measureText(helperLabel).width;
         const spriteW = 24;
         const tw = textW + spriteW + 16;
 
+        // Clamp pill inside viewport bounds so it never gets cut off near left/right/top/bottom edges
+        const pillCenterX = Math.max(tw / 2 + 12, Math.min(width - tw / 2 - 12, wx));
+        const pillOx = pillCenterX - wx;
+        const rawPillY = wy > height - 96 ? -r - 18 : r + 16;
+        const clampedWorldY = Math.max(22, Math.min(height - 22, wy + rawPillY));
+        const pillY = clampedWorldY - wy;
+
         ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
         ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.roundRect(-tw / 2, pillY - 11, tw, 22, 11);
+        ctx.roundRect(pillOx - tw / 2, pillY - 11, tw, 22, 11);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#fef08a';
         ctx.textAlign = 'left';
-        ctx.fillText(helperLabel, -tw / 2 + 8, pillY + 0.5);
+        ctx.fillText(helperLabel, pillOx - tw / 2 + 8, pillY + 0.5);
 
         ctx.save();
-        ctx.translate(tw / 2 - 14, pillY);
+        ctx.translate(pillOx + tw / 2 - 14, pillY);
         ctx.rotate(-0.45);
         const cScale = counterType === 'cavalry' ? 0.36 : counterType === 'melee' ? 0.52 : 0.62;
         ctx.scale(cScale, cScale);
@@ -3099,6 +4757,210 @@
       ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  function drawBuildSites() {
+    if (state !== 'perk' || buildSites.length === 0) return;
+    const unlocked = time >= buildUnlockAt;
+    const siteDist = Math.min(combatRingRadius - 52, CASTLE_RADIUS + 118);
+
+    // Subtle floating prompt at the top of the battlefield
+    ctx.save();
+    const headerY = 66;
+    const headerTitle = `WAVE ${wave} CLEARED — CLICK A 🔨 SITE TO BUILD`;
+    ctx.font = '900 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    const hw = ctx.measureText(headerTitle).width + 34;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(centerX - hw / 2, headerY - 17, hw, 34, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(headerTitle, centerX, headerY + 0.5);
+
+    // Compact Wave 1 refund tip right below the header
+    if (wave === 1) {
+      const refundPct = Math.round(mods.refundRate * 100);
+      const tipText = `💡 Survivors refund ${refundPct}% gold — don't overspend`;
+      ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      const tw = ctx.measureText(tipText).width + 20;
+      const tipY = headerY + 29;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(centerX - tw / 2, tipY - 10.5, tw, 21, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(tipText, centerX, tipY + 0.5);
+    }
+    ctx.restore();
+
+    // Update site positions on resize and draw each diegetic construction plot
+    hoveredBuildSiteIdx = -1;
+    for (let i = 0; i < buildSites.length; i++) {
+      const s = buildSites[i];
+      s.x = centerX + Math.cos(s.angle) * siteDist;
+      s.y = centerY + Math.sin(s.angle) * siteDist;
+      const isHovered = unlocked && mouse.inside && Math.hypot(mouse.x - s.x, mouse.y - s.y) <= s.r + 12;
+      if (isHovered) hoveredBuildSiteIdx = i;
+      s.hover += ((isHovered ? 1 : 0) - s.hover) * 0.22;
+
+      const pulse = 0.65 + 0.35 * Math.sin(time * 5 + i * 1.4);
+      const scale = 1 + s.hover * 0.08;
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+
+      // Dashed line pointing straight to where this perk will be built (inside the keep or on the meadow!)
+      const landing = getPerkLandingPoint(s.perk.id);
+      const targetX = landing.x;
+      const targetY = landing.y;
+      ctx.save();
+      ctx.strokeStyle = isHovered ? 'rgba(250, 204, 21, 0.72)' : 'rgba(250, 204, 21, 0.24)';
+      ctx.lineWidth = isHovered ? 2.2 : 1.6;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(targetX - s.x, targetY - s.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (isHovered) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(targetX - s.x, targetY - s.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.scale(scale, scale);
+
+      // Ground blueprint dirt pad
+      ctx.fillStyle = isHovered ? 'rgba(30, 41, 59, 0.9)' : 'rgba(15, 23, 42, 0.78)';
+      ctx.strokeStyle = isHovered
+        ? '#fde047'
+        : `rgba(251, 191, 36, ${0.42 + pulse * 0.35})`;
+      ctx.lineWidth = isHovered ? 2.8 : 2;
+      ctx.setLineDash(isHovered ? [] : [7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4 little wooden surveyor stakes around the blueprint circle
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      for (let st = 0; st < 4; st++) {
+        const sa = (st * Math.PI) / 2 + Math.PI / 4;
+        const sx = Math.cos(sa) * (s.r + 2);
+        const sy = Math.sin(sa) * (s.r + 2);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Crisp custom vector perk artwork inside the plot (zero stretched emojis!)
+      ctx.save();
+      ctx.scale(1.65, 1.65);
+      drawPerkArt(s.perk.id);
+      ctx.restore();
+
+      // Bobbing golden hammer badge on top-right rim
+      const hammerBob = Math.sin(time * 7 + i) * 2.2;
+      ctx.fillStyle = isHovered ? '#fde047' : '#f59e0b';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(s.r * 0.68, -s.r * 0.68 + hammerBob, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '13px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.fillText('🔨', s.r * 0.68, -s.r * 0.68 + hammerBob + 0.5);
+
+      // Crisp name placard underneath the plot
+      ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
+      const nameW = ctx.measureText(s.perk.name).width + 18;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = isHovered ? '#fde047' : 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-nameW / 2, s.r + 7, nameW, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isHovered ? '#fde047' : '#f8fafc';
+      ctx.fillText(s.perk.name, 0, s.r + 18.5);
+
+      ctx.restore();
+    }
+
+    canvas.style.cursor = hoveredBuildSiteIdx >= 0 ? 'pointer' : 'crosshair';
+
+    // Draw rich tooltip above the hovered construction site
+    if (hoveredBuildSiteIdx >= 0) {
+      const s = buildSites[hoveredBuildSiteIdx];
+      ctx.save();
+      const maxW = 240;
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
+      const words = s.perk.desc.split(' ');
+      const lines = [];
+      let line = '';
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > maxW - 24 && line) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+
+      const boxH = 26 + lines.length * 16 + 18;
+      const boxW = maxW;
+      let tx = s.x;
+      let ty = s.y - s.r - boxH / 2 - 14;
+      if (ty - boxH / 2 < 16) ty = s.y + s.r + boxH / 2 + 36;
+      tx = Math.max(boxW / 2 + 12, Math.min(width - boxW / 2 - 12, tx));
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(tx - boxW / 2, ty - boxH / 2, boxW, boxH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 13px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`${s.perk.icon} ${s.perk.name}`, tx, ty - boxH / 2 + 16);
+
+      ctx.font = '600 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = '#e2e8f0';
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, tx, ty - boxH / 2 + 34 + idx * 16);
+      });
+
+      ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText('Click 🔨 to build', tx, ty + boxH / 2 - 11);
       ctx.restore();
     }
   }
@@ -3132,11 +4994,11 @@
 
     // Crisp, short 2-beat prompt banner above the castle
     const bannerY = Math.max(92, centerY - CASTLE_RADIUS - 68);
-    const title = `NEW ENEMY • ${enemySpec.name.toUpperCase()}`;
+    const title = `${enemySpec.name.toUpperCase()} INCOMING`;
     const line2 =
       selectedUnit === tutorialPause.requiredType
-        ? `[${enemySpec.counteredByKey}] ${enemySpec.counteredByName.toUpperCase()} — click toward them to deploy!`
-        : `[${enemySpec.counteredByKey}] ${enemySpec.counteredByName.toUpperCase()} — ${enemySpec.counteredByVerb}! (Press ${enemySpec.counteredByKey})`;
+        ? `${enemySpec.counterAction} — click toward them!`
+        : `${enemySpec.counterAction}!`;
 
     ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
     const w1 = ctx.measureText(title).width;
@@ -3193,6 +5055,7 @@
     }
     if (hudGoldPill) {
       hudGoldPill.classList.toggle('gold-empty', wholeGold < 1);
+      if (wholeGold >= 1) hudGoldPill.classList.remove('gold-shake');
     }
 
     // Keep between-round perk overlay vitals in sync
@@ -3231,9 +5094,16 @@
     units = [];
     projectiles = [];
     particles = [];
+    coins = [];
+    enemyBountyBank = 0;
     floatingTexts = [];
     deployPulses = [];
     pendingSpawns = [];
+    buildSites = [];
+    hoveredBuildSiteIdx = -1;
+    perkBuildAnims = [];
+    perkPopTimers = {};
+    pendingNextWaveTimer = 0;
     tutorialPause = null;
     seenEnemyTypes.clear();
     lastCastleDmgTextTime = -1;
@@ -3261,9 +5131,16 @@
     units = [];
     projectiles = [];
     particles = [];
+    coins = [];
+    enemyBountyBank = 0;
     floatingTexts = [];
     deployPulses = [];
     pendingSpawns = [];
+    buildSites = [];
+    hoveredBuildSiteIdx = -1;
+    perkBuildAnims = [];
+    perkPopTimers = {};
+    pendingNextWaveTimer = 0;
     tutorialPause = null;
     seenEnemyTypes.clear();
     activePerks = {};
@@ -3317,6 +5194,21 @@
   }
 
   function handleFieldPress(clientX, clientY) {
+    if (state === 'perk') {
+      if (time < buildUnlockAt) return;
+      const { x: cx, y: cy } = screenToWorld(clientX, clientY);
+      mouse.x = cx;
+      mouse.y = cy;
+      mouse.inside = true;
+      for (const s of buildSites) {
+        if (Math.hypot(cx - s.x, cy - s.y) <= s.r + 14) {
+          sfx.init();
+          selectBuildSite(s);
+          return;
+        }
+      }
+      return;
+    }
     if (state !== 'playing') return;
     const { x: cx, y: cy } = screenToWorld(clientX, clientY);
     mouse.x = cx;
@@ -3347,6 +5239,20 @@
       return;
     }
 
+    // Clicking directly on dropped gold coins picks them up without spending gold to deploy a troop
+    let pickedCoin = false;
+    for (const c of coins) {
+      if (!c.collecting && Math.hypot(cx - c.x, cy - c.y) <= 28) {
+        sfx.init();
+        collectCoin(c);
+        pickedCoin = true;
+      }
+    }
+    if (pickedCoin) {
+      updateHUD();
+      return;
+    }
+
     deployTroopAt(cx, cy);
   }
 
@@ -3370,7 +5276,7 @@
   canvas.addEventListener(
     'touchstart',
     (e) => {
-      if (state !== 'playing') return;
+      if (state !== 'playing' && state !== 'perk') return;
       e.preventDefault();
       if (e.touches.length > 0) {
         handleFieldPress(e.touches[0].clientX, e.touches[0].clientY);
@@ -3391,18 +5297,44 @@
     else if (key === 'p' || key === 'escape') {
       if (state === 'playing' || state === 'paused') togglePause();
     } else if (key === 'm') {
-      sfx.muted = !sfx.muted;
-      music.setMuted(sfx.muted);
-      btnSound.textContent = sfx.muted ? '🔇' : '🔊';
+      toggleMuteAll();
     }
   });
 
-  btnSound.addEventListener('click', () => {
+  function toggleMuteAll() {
     sfx.init();
     sfx.muted = !sfx.muted;
     music.setMuted(sfx.muted);
-    btnSound.textContent = sfx.muted ? '🔇' : '🔊';
+    syncAudioSliders();
+  }
+
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    if (soundPopover) {
+      soundPopover.classList.toggle('hidden');
+      syncAudioSliders();
+    }
   });
+
+  if (soundPopover) {
+    soundPopover.addEventListener('mousedown', (e) => e.stopPropagation());
+    soundPopover.addEventListener('touchstart', (e) => e.stopPropagation());
+    soundPopover.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!soundPopover || soundPopover.classList.contains('hidden')) return;
+    if (!soundPopover.contains(e.target) && e.target !== btnSound) {
+      soundPopover.classList.add('hidden');
+    }
+  });
+
+  if (btnMuteToggle) {
+    btnMuteToggle.addEventListener('click', () => {
+      toggleMuteAll();
+    });
+  }
 
   btnPause.addEventListener('click', togglePause);
 
@@ -3436,47 +5368,60 @@
     });
   }
 
-  // Pause menu Music & SFX volume sliders
+  // Sync both Pause Menu and Top-Right Mini Popover Music & SFX sliders
   function syncAudioSliders() {
     const mPct = Math.round(music.musicVolume * 100);
     const sPct = Math.round(sfx.volume * 100);
     if (sliderMusic) sliderMusic.value = String(mPct);
     if (valMusic) valMusic.textContent = `${mPct}%`;
+    if (miniSliderMusic) miniSliderMusic.value = String(mPct);
+    if (miniValMusic) miniValMusic.textContent = `${mPct}%`;
     if (sliderSfx) sliderSfx.value = String(sPct);
     if (valSfx) valSfx.textContent = `${sPct}%`;
+    if (miniSliderSfx) miniSliderSfx.value = String(sPct);
+    if (miniValSfx) miniValSfx.textContent = `${sPct}%`;
+
+    const effectivelyMuted = sfx.muted || (mPct === 0 && sPct === 0);
+    btnSound.textContent = effectivelyMuted ? '🔇' : '🔊';
+    if (btnMuteToggle) {
+      btnMuteToggle.textContent = sfx.muted ? 'Unmute All (M)' : 'Mute All (M)';
+      btnMuteToggle.classList.toggle('is-muted', sfx.muted);
+    }
   }
 
-  if (sliderMusic) {
-    sliderMusic.addEventListener('input', () => {
-      const pct = Number(sliderMusic.value);
-      if (pct > 0 && sfx.muted) {
-        sfx.muted = false;
-        music.setMuted(false);
-        btnSound.textContent = '🔊';
-      }
-      music.setMusicVolume(pct / 100);
-      if (valMusic) valMusic.textContent = `${pct}%`;
-    });
+  function handleMusicSliderInput(pct) {
+    if (pct > 0 && sfx.muted) {
+      sfx.muted = false;
+      music.setMuted(false);
+    }
+    music.setMusicVolume(pct / 100);
+    syncAudioSliders();
   }
 
-  if (sliderSfx) {
-    sliderSfx.addEventListener('input', () => {
-      const pct = Number(sliderSfx.value);
-      if (pct > 0 && sfx.muted) {
-        sfx.muted = false;
-        music.setMuted(false);
-        btnSound.textContent = '🔊';
-      }
-      sfx.init();
-      sfx.setVolume(pct / 100);
-      music.setSfxVolume(pct / 100);
-      if (valSfx) valSfx.textContent = `${pct}%`;
-    });
-    sliderSfx.addEventListener('change', () => {
+  function handleSfxSliderInput(pct) {
+    if (pct > 0 && sfx.muted) {
+      sfx.muted = false;
+      music.setMuted(false);
+    }
+    sfx.init();
+    sfx.setVolume(pct / 100);
+    music.setSfxVolume(pct / 100);
+    syncAudioSliders();
+  }
+
+  [sliderMusic, miniSliderMusic].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('input', () => handleMusicSliderInput(Number(el.value)));
+  });
+
+  [sliderSfx, miniSliderSfx].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('input', () => handleSfxSliderInput(Number(el.value)));
+    el.addEventListener('change', () => {
       sfx.init();
       sfx.playSelect();
     });
-  }
+  });
 
   syncAudioSliders();
 
@@ -3542,9 +5487,9 @@
         createUnit({
           team: 'player',
           type: scene.winner,
-          x: 414 - (i === 1 ? 12 : 0),
+          x: 24 + (i === 1 ? 12 : 0),
           y: ry,
-          marchAngle: Math.PI,
+          marchAngle: 0,
         })
       );
     });
@@ -3589,7 +5534,7 @@
 
     demoPills.forEach((p, i) => p.classList.toggle('active', i === demoSim.stepIdx));
 
-    // Spawn the 3 enemy troops first coming in from the LEFT
+    // Spawn the 3 enemy troops first coming in from the RIGHT
     const scene = DEMO_SCENES[demoSim.stepIdx];
     const rows = [28, 54, 80];
     rows.forEach((ry, i) => {
@@ -3597,9 +5542,9 @@
         createUnit({
           team: 'enemy',
           type: scene.loser,
-          x: 24 + (i === 1 ? 12 : 0),
+          x: 414 - (i === 1 ? 12 : 0),
           y: ry,
-          marchAngle: 0,
+          marchAngle: Math.PI,
         })
       );
     });
@@ -3686,10 +5631,10 @@
       }
 
       if (!target) {
-        // Before counter troops arrive, enemies march steadily rightward from the left edge
+        // Before counter troops arrive, enemies march steadily leftward from the right edge
         if (u.team === 'enemy' && !demoSim.countersSpawned) {
-          u.facing = 0;
-          u.x += u.speed * simDt;
+          u.facing = Math.PI;
+          u.x -= u.speed * simDt;
         }
         continue;
       }
@@ -3878,7 +5823,23 @@
       update(dt);
     } else {
       time += dt;
-      if (state === 'start') {
+      if (state === 'perk') {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.94;
+          pt.vy *= 0.94;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      } else if (state === 'start') {
         stepAndRenderDemo(dt);
       }
     }
@@ -3887,6 +5848,152 @@
     requestAnimationFrame(loop);
   }
 
+  // =========================================================================
+  // VISUAL SANDBOX MODE (?sandbox=1) FOR FAST ITERATION & SCREENSHOTS
+  // =========================================================================
+  function initSandboxIfRequested() {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('sandbox')) return;
+
+    state = 'playing';
+    waveState = 'preparing';
+    pendingNextWaveTimer = 0;
+    overlay.classList.add('hidden');
+    startCard.classList.add('hidden');
+    gameoverCard.classList.add('hidden');
+    victoryCard.classList.add('hidden');
+    perkCard.classList.add('hidden');
+    pauseCard.classList.add('hidden');
+    music.stopAll();
+
+    gold = Number(params.get('gold') ?? 12);
+    const hpPct = Math.max(1, Math.min(100, Number(params.get('hp') ?? 100)));
+    castle.maxHp = CASTLE_MAX_HP;
+    castle.hp = (hpPct / 100) * castle.maxHp;
+
+    const perksParam = params.get('perks');
+    if (perksParam === 'all') {
+      PERK_POOL.forEach((p) => {
+        activePerks[p.id] = 1;
+      });
+    } else if (perksParam) {
+      perksParam.split(',').forEach((id) => {
+        const clean = id.trim();
+        if (clean) activePerks[clean] = (activePerks[clean] || 0) + 1;
+      });
+    }
+
+    if (params.has('walls')) {
+      const w = Math.max(0, Math.min(3, Number(params.get('walls')) || 0));
+      if (w > 0) activePerks.castle_repair = w;
+      else delete activePerks.castle_repair;
+    }
+
+    renderPerkBar();
+
+    if (params.get('units') === '1') {
+      const ring = CASTLE_RADIUS + 95;
+      ['melee', 'ranged', 'cavalry'].forEach((t, i) => {
+        const a = -0.7 + i * 0.7;
+        units.push(
+          createUnit({
+            team: 'player',
+            type: t,
+            x: centerX + Math.cos(a) * ring,
+            y: centerY + Math.sin(a) * ring,
+            marchAngle: a,
+          })
+        );
+        const ea = a + Math.PI;
+        units.push(
+          createUnit({
+            team: 'enemy',
+            type: t,
+            x: centerX + Math.cos(ea) * (ring + 45),
+            y: centerY + Math.sin(ea) * (ring + 45),
+            marchAngle: ea + Math.PI,
+          })
+        );
+      });
+      for (let c = 0; c < 4; c++) {
+        const ca = 0.6 + c * 0.35;
+        coins.push({
+          x: centerX + Math.cos(ca) * (ring + 35),
+          y: centerY + Math.sin(ca) * (ring + 35),
+          vx: 0,
+          vy: 0,
+          value: 1,
+          age: 0,
+          collecting: false,
+          awarded: false,
+        });
+      }
+    }
+
+    if (params.get('mode') === 'perk') {
+      openPerkPicker();
+      buildUnlockAt = 0;
+    }
+
+    // Compact floating sandbox toolbar (hidden during ?hidebar=1 for clean screenshots)
+    if (params.get('hidebar') !== '1') {
+      const bar = document.createElement('div');
+      bar.style.cssText =
+        'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;gap:6px;padding:7px 10px;background:rgba(15,23,42,0.92);border:1px solid rgba(251,191,36,0.45);border-radius:12px;backdrop-filter:blur(8px);font-family:inherit;';
+      const mkBtn = (label, fn) => {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.style.cssText =
+          'padding:4px 9px;font-size:11px;font-weight:700;color:#f8fafc;background:rgba(51,65,85,0.85);border:1px solid rgba(148,163,184,0.3);border-radius:7px;cursor:pointer;';
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          fn();
+          updateHUD();
+        });
+        bar.appendChild(b);
+      };
+      mkBtn('HP 100%', () => { castle.hp = castle.maxHp; });
+      mkBtn('HP 65%', () => { castle.hp = castle.maxHp * 0.65; });
+      mkBtn('HP 35%', () => { castle.hp = castle.maxHp * 0.35; });
+      mkBtn('HP 15%', () => { castle.hp = castle.maxHp * 0.15; });
+      mkBtn('Walls +1', () => { activePerks.castle_repair = ((activePerks.castle_repair || 0) + 1) % 4; if (!activePerks.castle_repair) delete activePerks.castle_repair; renderPerkBar(); });
+      mkBtn('All Perks', () => { PERK_POOL.forEach((p) => { activePerks[p.id] = activePerks[p.id] || 1; }); renderPerkBar(); });
+      mkBtn('Clear Perks', () => { activePerks = {}; renderPerkBar(); });
+      mkBtn('Build Sites', () => { openPerkPicker(); buildUnlockAt = 0; });
+      mkBtn('Hit Castle', () => { damageCastle(castle.maxHp * 0.12); });
+      bar.addEventListener('mousedown', (e) => e.stopPropagation());
+      document.body.appendChild(bar);
+    }
+
+    updateHUD();
+  }
+
+  initSandboxIfRequested();
   updateHUD();
   requestAnimationFrame(loop);
+
+  // Localhost-only auto-reload so browser refreshes automatically after edits
+  if (
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    new URLSearchParams(window.location.search).get('hidebar') !== '1'
+  ) {
+    const watchFiles = ['game.js', 'style.css', 'index.html'];
+    const stamps = {};
+    const checkHotReload = async () => {
+      try {
+        for (const f of watchFiles) {
+          const res = await fetch(f, { method: 'HEAD', cache: 'no-store' });
+          const tag = res.headers.get('last-modified') || res.headers.get('etag') || res.headers.get('content-length');
+          if (!tag) continue;
+          if (stamps[f] && stamps[f] !== tag) {
+            window.location.reload();
+            return;
+          }
+          stamps[f] = tag;
+        }
+      } catch {}
+    };
+    checkHotReload();
+    setInterval(checkHotReload, 800);
+  }
 })();
