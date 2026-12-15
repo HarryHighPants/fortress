@@ -197,6 +197,77 @@ body {
   color: #fde047;
 }
 
+.age-upgrade-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.age-current-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.age-badge {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #0f172a;
+  background: var(--accent-gold);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.age-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.age-up-btn {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0f172a;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
+  transition: transform 0.12s ease, filter 0.12s ease, opacity 0.15s ease;
+}
+
+.age-up-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.age-up-btn:disabled {
+  background: rgba(51, 65, 85, 0.8);
+  color: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.age-up-btn.is-maxed {
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ade80;
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  box-shadow: none;
+  cursor: default;
+  opacity: 1;
+}
+
 .stat-label {
   font-size: 10px;
   font-weight: 700;

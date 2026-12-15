@@ -95,6 +95,42 @@
   const CASTLE_RADIUS = 72;
   const CASTLE_MAX_HP = 500;
 
+  const AGES = [
+    {
+      age: 1,
+      roman: 'I',
+      name: 'Stick Palisade',
+      cost: 0,
+      castleHpMult: 1,
+      unitHpMult: 1,
+      unitDmgMult: 1,
+      unitSpeedMult: 1,
+      unitAtkSpdBonus: 0,
+    },
+    {
+      age: 2,
+      roman: 'II',
+      name: 'Timber Fort',
+      cost: 20,
+      castleHpMult: 1.25,
+      unitHpMult: 1.15,
+      unitDmgMult: 1.15,
+      unitSpeedMult: 1.1,
+      unitAtkSpdBonus: 0.1,
+    },
+    {
+      age: 3,
+      roman: 'III',
+      name: 'Stone Fortress',
+      cost: 30,
+      castleHpMult: 1.3,
+      unitHpMult: 1.2,
+      unitDmgMult: 1.2,
+      unitSpeedMult: 1.12,
+      unitAtkSpdBonus: 0.12,
+    },
+  ];
+
   // Diegetic unit selector slots living left-to-right (1, 2, 3) in upper keep
   const KEEP_SLOTS = [
     { type: 'melee', key: '1', ox: -33, oy: -15, r: 14.5 },
@@ -189,9 +225,9 @@
       id: 'counter_mastery',
       icon: '🗺️',
       name: 'Master Tactician',
-      desc: 'Counter-matchup damage bonus increases by +25%.',
+      desc: 'Counter-matchup damage bonus increases by +20%.',
       apply: (m) => {
-        m.counterBonus += 0.25;
+        m.counterBonus += 0.2;
       },
     },
     {
@@ -244,9 +280,9 @@
       id: 'tax_collectors',
       icon: '💰',
       name: 'Royal Treasury',
-      desc: 'Enemies drop +50% more gold coins.',
+      desc: 'Enemies drop +20% more gold coins.',
       apply: (m) => {
-        m.bountyMult *= 1.5;
+        m.bountyMult *= 1.2;
       },
     },
     {
@@ -772,6 +808,9 @@
   const perkWaveBadge = document.getElementById('perk-wave-badge');
   const perkSubtitle = document.getElementById('perk-subtitle');
   const perkTipEl = document.getElementById('perk-tip');
+  const ageBadgeEl = document.getElementById('age-badge');
+  const ageNameEl = document.getElementById('age-name');
+  const btnAgeUp = document.getElementById('btn-age-up');
   const perkChoicesEl = document.getElementById('perk-choices');
   const perkRerollBtn = document.getElementById('btn-perk-reroll');
   const pauseCard = document.getElementById('pause-card');
@@ -821,6 +860,7 @@
   };
 
   let gold = STARTING_GOLD;
+  let castleAge = 1;
   let wave = 1;
   let kills = 0;
   let deployedTotal = 0;
@@ -835,6 +875,7 @@
       cavalryDmg: 1,
       cavalryHpMult: 1,
       globalHpMult: 1,
+      ageDmgMult: 1,
       counterBonus: 0,
       speedMult: 1,
       attackCooldownMult: 1,
@@ -1091,6 +1132,7 @@
         finalDamage *= mods.cavalryDmg;
       }
       finalHp *= mods.globalHpMult;
+      finalDamage *= mods.ageDmgMult;
       finalSpeed *= mods.speedMult;
       finalCooldown *= mods.attackCooldownMult;
     }
@@ -1168,13 +1210,22 @@
       return;
     }
 
+    const inTutorialPause = !!(tutorialPause && tutorialPause.active);
+
+    if (!inTutorialPause && pendingMusters.length >= 1) {
+      sfx.playError();
+      addFloatingText(targetX, targetY - 12, 'Building troop...', '#94a3b8', 12);
+      return;
+    }
+
     const spec = UNIT_TYPES[selectedUnit];
-    if (gold < spec.cost) {
+    if (!inTutorialPause && gold < spec.cost) {
       triggerOutOfGoldFeedback(targetX, targetY);
       return;
     }
 
-    gold -= spec.cost;
+    const spent = Math.min(gold, spec.cost);
+    gold -= spent;
     const angle = Math.atan2(targetY - centerY, targetX - centerX);
     const spawnRing = CASTLE_RADIUS + 18;
     const spreadA = angle + (Math.random() - 0.5) * 0.14;
@@ -2053,7 +2104,10 @@
     const wallR = CASTLE_RADIUS + Math.min(3, activePerks.castle_repair || 0) * 13;
     const bx = centerX + Math.cos(impactAngle) * wallR;
     const by = centerY + Math.sin(impactAngle) * wallR;
-    const brickShades = ['#94a3b8', '#64748b', '#475569', '#cbd5e1'];
+    const brickShades =
+      castleAge <= 2
+        ? ['#92400e', '#78350f', '#b45309', '#a16207']
+        : ['#94a3b8', '#64748b', '#475569', '#cbd5e1'];
 
     for (let i = 0; i < brickCount; i++) {
       const spread = impactAngle + (Math.random() - 0.5) * 1.1;
@@ -2117,6 +2171,66 @@
     if (castle.hp <= 0 && state === 'playing') {
       triggerGameOver();
     }
+  }
+
+  function updateAgeUI() {
+    const cur = AGES[castleAge - 1] || AGES[0];
+    const next = AGES[castleAge] || null;
+    if (ageBadgeEl) ageBadgeEl.textContent = `AGE ${cur.roman}`;
+    if (ageNameEl) ageNameEl.textContent = cur.name;
+    if (!btnAgeUp) return;
+
+    if (!next) {
+      btnAgeUp.textContent = `👑 Max Age (${cur.name})`;
+      btnAgeUp.disabled = true;
+      btnAgeUp.classList.add('is-maxed');
+      return;
+    }
+
+    btnAgeUp.classList.remove('is-maxed');
+    const cHp = Math.round((next.castleHpMult - 1) * 100);
+    const uStat = Math.round((next.unitDmgMult - 1) * 100);
+    const uSpd = Math.round((next.unitSpeedMult - 1) * 100);
+    btnAgeUp.textContent = `⬆️ Age ${next.roman}: ${next.name} (${next.cost}g) • 100% Repair, +${cHp}% Keep HP, +${uStat}% Unit HP/DMG, +${uSpd}% Speed`;
+    btnAgeUp.disabled = Math.floor(gold) < next.cost;
+  }
+
+  function upgradeCastleAge() {
+    const next = AGES[castleAge];
+    if (!next || Math.floor(gold) < next.cost) {
+      sfx.playOutOfGold();
+      return;
+    }
+
+    gold -= next.cost;
+    castleAge = next.age;
+    castle.maxHp = Math.round(castle.maxHp * next.castleHpMult);
+    castle.hp = castle.maxHp; // Full repair on age-up!
+    mods.globalHpMult *= next.unitHpMult;
+    mods.ageDmgMult *= next.unitDmgMult;
+    mods.speedMult *= next.unitSpeedMult;
+    mods.attackCooldownMult *= 1 - next.unitAtkSpdBonus;
+
+    sfx.init();
+    sfx.playBuildLand();
+
+    // Celebratory golden upgrade particles around the castle
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      particles.push({
+        x: centerX + Math.cos(a) * CASTLE_RADIUS,
+        y: centerY + Math.sin(a) * CASTLE_RADIUS,
+        vx: Math.cos(a) * (45 + Math.random() * 45),
+        vy: Math.sin(a) * (45 + Math.random() * 45),
+        life: 0.65,
+        maxLife: 0.65,
+        size: 3,
+        color: i % 2 === 0 ? '#fde047' : '#ffffff',
+      });
+    }
+    addFloatingText(centerX, centerY - CASTLE_RADIUS - 24, `AGE ${next.roman}: ${next.name.toUpperCase()}!`, '#fde047', 15);
+    updateAgeUI();
+    updateHUD();
   }
 
   function openPerkPicker() {
@@ -2506,14 +2620,15 @@
     if (Math.hypot(mouse.x - centerX, mouse.y - centerY) <= CASTLE_RADIUS + 8) return;
     const angle = Math.atan2(mouse.y - centerY, mouse.x - centerX);
     const spec = UNIT_TYPES[selectedUnit];
+    const isBusy = pendingMusters.length >= 1;
     const canAfford = gold >= spec.cost;
-    const indicatorColor = canAfford ? spec.playerColor : '#f87171';
+    const indicatorColor = !canAfford ? '#f87171' : isBusy ? '#94a3b8' : spec.playerColor;
 
     ctx.save();
     ctx.strokeStyle = indicatorColor;
-    ctx.globalAlpha = canAfford ? 0.52 : 0.42;
+    ctx.globalAlpha = !canAfford ? 0.42 : isBusy ? 0.28 : 0.52;
     ctx.lineWidth = 3;
-    if (!canAfford) ctx.setLineDash([5, 5]);
+    if (!canAfford || isBusy) ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.arc(centerX, centerY, CASTLE_RADIUS + 18, angle - 0.26, angle + 0.26);
     ctx.stroke();
@@ -2522,7 +2637,7 @@
     const tipX = centerX + Math.cos(angle) * (CASTLE_RADIUS + 30);
     const tipY = centerY + Math.sin(angle) * (CASTLE_RADIUS + 30);
     ctx.fillStyle = indicatorColor;
-    ctx.globalAlpha = canAfford ? 0.88 : 0.55;
+    ctx.globalAlpha = !canAfford ? 0.55 : isBusy ? 0.35 : 0.88;
     ctx.translate(tipX, tipY);
     ctx.rotate(angle);
     ctx.beginPath();
@@ -2543,336 +2658,522 @@
     const dmgStage = getCastleDamageStage(hpRatio);
     const wallUpgrades = Math.min(3, activePerks.castle_repair || 0);
     const outerWallR = CASTLE_RADIUS + wallUpgrades * 13;
+    const isMinimalStickAge = castleAge === 1; // Age I: Minimal Stick Palisade
+    const isTimberFortAge = castleAge === 2;   // Age II: Fortified Timber Fort (log walls + thatched towers)
 
-    // Ground drop shadow (expands with Stonework fortified outer walls)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
-    ctx.beginPath();
-    ctx.arc(5, 7, outerWallR + 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Fortified concentric round outer stone walls separated by a clear bailey ring + corner spires
-    const wallColors = ['#64748b', '#5e6b7c', '#546070', '#495361', '#3f4752', '#353c46'];
-    const parapetColors = ['#94a3b8', '#8997ab', '#7a8799', '#687382', '#56606d', '#47505c'];
-    for (let layer = wallUpgrades; layer >= 1; layer--) {
-      const lr = CASTLE_RADIUS + layer * 13;
-      const baileyR = lr - 6;
-
-      // Outer stone curtain wall band
-      ctx.fillStyle = castle.hitFlash > 0.1 ? '#e2e8f0' : wallColors[dmgStage];
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 2.2;
+    if (isMinimalStickAge) {
+      // AGE I — MINIMAL STICK PALISADE: Raw ring of rustic wooden sticks/stakes poked into the dirt
+      const campGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, CASTLE_RADIUS + 8);
+      campGrad.addColorStop(0, dmgStage >= 4 ? 'rgba(62, 46, 32, 0.78)' : 'rgba(96, 78, 52, 0.72)');
+      campGrad.addColorStop(0.76, dmgStage >= 4 ? 'rgba(48, 36, 26, 0.5)' : 'rgba(74, 62, 42, 0.45)');
+      campGrad.addColorStop(1, 'rgba(54, 77, 50, 0)');
+      ctx.fillStyle = campGrad;
       ctx.beginPath();
-      ctx.arc(0, 0, lr, 0, Math.PI * 2);
+      ctx.arc(0, 0, CASTLE_RADIUS + 8, 0, Math.PI * 2);
       ctx.fill();
+
+      // Any Stonework outer wall stacks in Age I appear as extra concentric stick rings
+      for (let layer = wallUpgrades; layer >= 1; layer--) {
+        const lr = CASTLE_RADIUS + layer * 13;
+        ctx.strokeStyle = 'rgba(116, 74, 34, 0.7)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, lr, 0, Math.PI * 2);
+        ctx.stroke();
+        const outerSticks = 22 + layer * 4;
+        for (let t = 0; t < outerSticks; t++) {
+          if (dmgStage >= 3 && (t + layer) % 5 === 0) continue;
+          const ta = (t / outerSticks) * Math.PI * 2;
+          const sx = Math.cos(ta) * lr;
+          const sy = Math.sin(ta) * lr;
+          ctx.fillStyle = '#78481c';
+          ctx.strokeStyle = '#2e1808';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      if (dmgStage >= 1) {
+        const rubbleCount = dmgStage * 6;
+        const stickShades = ['#78350f', '#92400e', '#5c3415', '#854d0e'];
+        for (let i = 0; i < rubbleCount; i++) {
+          const a = i * 2.399 + 0.35;
+          const r = outerWallR + 4 + (i % 4) * 3.8;
+          ctx.save();
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.rotate(i * 1.15);
+          ctx.fillStyle = stickShades[i % stickShades.length];
+          ctx.fillRect(-3.2, -0.9, 6.4, 1.8);
+          ctx.restore();
+        }
+      }
+
+      ctx.strokeStyle = castle.hitFlash > 0.1 ? '#fde68a' : '#7c4a21';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, CASTLE_RADIUS - 2, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Clear recessed bailey courtyard ring separating this outer wall from the inner wall
-      ctx.fillStyle = '#2a3545';
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, baileyR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const stickCount = 36;
+      for (let i = 0; i < stickCount; i++) {
+        if (dmgStage >= 1 && i === 6) continue;
+        if (dmgStage >= 2 && (i === 18 || i === 25)) continue;
+        if (dmgStage >= 3 && (i === 2 || i === 15 || i === 30)) continue;
+        if (dmgStage >= 4 && (i === 10 || i === 22 || i === 32)) continue;
+        if (dmgStage >= 5 && (i === 13 || i === 27 || i === 0)) continue;
 
-      // Outer wall crenellations (merlons)
-      const outerTeeth = 20 + layer * 4;
-      for (let t = 0; t < outerTeeth; t++) {
-        if (dmgStage >= 3 && (t + layer) % 5 === 0) continue;
-        if (dmgStage >= 5 && (t + layer) % 3 === 0) continue;
-        const ta = (t / outerTeeth) * Math.PI * 2;
-        const nearSpire = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
-          (sa) => Math.abs(Math.atan2(Math.sin(ta - sa), Math.cos(ta - sa))) < 0.16
-        );
-        if (nearSpire) continue;
+        const a = (i / stickCount) * Math.PI * 2;
+        const wobble = ((i * 7) % 3 - 1) * 1.1;
+        const r = CASTLE_RADIUS - 2 + wobble;
+        const lx = Math.cos(a) * r;
+        const ly = Math.sin(a) * r;
+        const stickR = 3.2 + (i % 3) * 0.55;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.arc(lx + 1.4, ly + 1.8, stickR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = castle.hitFlash > 0.1 ? '#fef08a' : i % 2 === 0 ? '#78441a' : '#653814';
+        ctx.strokeStyle = '#2e1808';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(lx, ly, stickR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#b9854a';
+        ctx.beginPath();
+        ctx.arc(lx, ly, stickR * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const tx = Math.cos(a) * (CASTLE_RADIUS - 1);
+        const ty = Math.sin(a) * (CASTLE_RADIUS - 1);
+        const broken = i < (dmgStage >= 5 ? 4 : dmgStage >= 4 ? 3 : dmgStage >= 3 ? 2 : dmgStage >= 2 ? 1 : 0);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.beginPath();
+        ctx.arc(tx + 1.8, ty + 2.2, broken ? 5.5 : 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = broken ? '#451a03' : '#6b3e18';
+        ctx.strokeStyle = '#2e1808';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(tx, ty, broken ? 5 : 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (!broken) {
+          ctx.fillStyle = '#c49052';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (castle.noSpawnFlash > 0.02) {
         ctx.save();
-        ctx.rotate(ta);
-        ctx.fillStyle = castle.hitFlash > 0.1 ? '#f1f5f9' : parapetColors[dmgStage];
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 0.9;
-        ctx.fillRect(lr - 4.2, -2.6, 5, 5.2);
-        ctx.strokeRect(lr - 4.2, -2.6, 5, 5.2);
+        ctx.strokeStyle = `rgba(248, 113, 113, ${castle.noSpawnFlash * 0.9})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, CASTLE_RADIUS + 10 + (1 - castle.noSpawnFlash) * 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      // AGE II (Timber Fort) & AGE III (Stone Fortress)
+      const isStickAge = isTimberFortAge;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+      ctx.beginPath();
+      ctx.arc(5, 7, outerWallR + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      const wallColors = isStickAge
+        ? ['#6b4220', '#633c1d', '#57351a', '#4d2e17', '#422714', '#362010']
+        : ['#64748b', '#5e6b7c', '#546070', '#495361', '#3f4752', '#353c46'];
+      const parapetColors = isStickAge
+        ? ['#925c2e', '#875329', '#784a24', '#69401f', '#59361a', '#4a2c15']
+        : ['#94a3b8', '#8997ab', '#7a8799', '#687382', '#56606d', '#47505c'];
+
+      // Fortified concentric round outer walls separated by a clear bailey ring + corner spires
+      for (let layer = wallUpgrades; layer >= 1; layer--) {
+        const lr = CASTLE_RADIUS + layer * 13;
+        const baileyR = lr - 6;
+
+        ctx.fillStyle = castle.hitFlash > 0.1 ? '#e2e8f0' : wallColors[dmgStage];
+        ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, lr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isStickAge ? '#3b2d1f' : '#2a3545';
+        ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, baileyR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const outerTeeth = 20 + layer * 4;
+        for (let t = 0; t < outerTeeth; t++) {
+          if (dmgStage >= 3 && (t + layer) % 5 === 0) continue;
+          if (dmgStage >= 5 && (t + layer) % 3 === 0) continue;
+          const ta = (t / outerTeeth) * Math.PI * 2;
+          const nearSpire = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+            (sa) => Math.abs(Math.atan2(Math.sin(ta - sa), Math.cos(ta - sa))) < 0.16
+          );
+          if (nearSpire) continue;
+          ctx.save();
+          ctx.rotate(ta);
+          if (isStickAge) {
+            ctx.fillStyle = parapetColors[dmgStage];
+            ctx.strokeStyle = '#2e1808';
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.arc(lr - 2, 0, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = castle.hitFlash > 0.1 ? '#f1f5f9' : parapetColors[dmgStage];
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 0.9;
+            ctx.fillRect(lr - 4.2, -2.6, 5, 5.2);
+            ctx.strokeRect(lr - 4.2, -2.6, 5, 5.2);
+          }
+          ctx.restore();
+        }
+
+        const spireAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+        spireAngles.forEach((sa, si) => {
+          const sx = Math.cos(sa) * lr;
+          const sy = Math.sin(sa) * lr;
+          const spireCrumbled = dmgStage >= 5 && si < 2;
+          ctx.save();
+          ctx.translate(sx, sy);
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+          ctx.beginPath();
+          ctx.arc(2, 2.5, 12, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (spireCrumbled) {
+            ctx.fillStyle = isStickAge ? '#451a03' : '#334155';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 9.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = isStickAge ? '#78350f' : '#cbd5e1';
+            ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            const sGrad = ctx.createRadialGradient(-2.2, -2.2, 0.8, 0, 0, 8.6);
+            if (isStickAge) {
+              sGrad.addColorStop(0, '#c4903e');
+              sGrad.addColorStop(1, '#78481c');
+            } else {
+              sGrad.addColorStop(0, '#60a5fa');
+              sGrad.addColorStop(0.55, '#2563eb');
+              sGrad.addColorStop(1, '#1e3a8a');
+            }
+            ctx.fillStyle = sGrad;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(0, 0, 8.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.lineWidth = 0.8;
+            for (let s = 0; s < 8; s++) {
+              const ra = (s / 8) * Math.PI * 2;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(ra) * 8.6, Math.sin(ra) * 8.6);
+              ctx.stroke();
+            }
+
+            ctx.fillStyle = isStickAge ? '#d97706' : '#fbbf24';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 0.75;
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+
+      // Outer foundation skirt
+      ctx.fillStyle = isStickAge ? '#3b2410' : '#334155';
+      ctx.beginPath();
+      ctx.arc(0, 0, CASTLE_RADIUS + 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Scattered fallen splinters (Age II) or rectangular stone bricks (Age III)
+      if (dmgStage >= 1) {
+        const rubbleCount = dmgStage * 6;
+        const rubbleColors = isStickAge
+          ? ['#78350f', '#92400e', '#5c3415', '#b45309']
+          : ['#475569', '#64748b', '#334155', '#788496'];
+        for (let i = 0; i < rubbleCount; i++) {
+          const a = i * 2.399 + 0.35;
+          const r = outerWallR + 4 + (i % 4) * 3.8;
+          ctx.save();
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.rotate(i * 1.15);
+          ctx.fillStyle = rubbleColors[i % rubbleColors.length];
+          ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+          ctx.lineWidth = 0.7;
+          const bw = isStickAge ? 5.2 + (i % 3) * 1.6 : 3.6 + (i % 3) * 1.4;
+          const bh = isStickAge ? 1.8 + (i % 2) * 0.7 : 2.4 + (i % 2) * 1.1;
+          ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+          ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+          ctx.restore();
+        }
+      }
+
+      // Main round curtain wall
+      ctx.fillStyle = castle.hitFlash > 0.1 ? '#cbd5e1' : wallColors[dmgStage];
+      ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, CASTLE_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isStickAge) {
+        // Age II Stick Castle: ring of lashed wooden palisade logs
+        const logCount = 34;
+        for (let i = 0; i < logCount; i++) {
+          const a = (i / logCount) * Math.PI * 2;
+          const nearTurret = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+            (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.22
+          );
+          if (nearTurret) continue;
+          if (dmgStage >= 1 && i === 6) continue;
+          if (dmgStage >= 2 && (i === 18 || i === 25)) continue;
+          if (dmgStage >= 3 && (i === 2 || i === 15 || i === 30)) continue;
+          if (dmgStage >= 4 && (i === 10 || i === 22 || i === 32)) continue;
+          if (dmgStage >= 5 && (i === 13 || i === 27 || i === 0)) continue;
+
+          const lx = Math.cos(a) * (CASTLE_RADIUS - 3);
+          const ly = Math.sin(a) * (CASTLE_RADIUS - 3);
+          ctx.fillStyle = castle.hitFlash > 0.1 ? '#fde68a' : parapetColors[dmgStage];
+          ctx.strokeStyle = '#2e1808';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 4.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#c49052';
+          ctx.beginPath();
+          ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(217, 170, 96, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, CASTLE_RADIUS - 7.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Age III Stone Fortress: Crenellated stone merlons
+        const merlonCount = 24;
+        for (let i = 0; i < merlonCount; i++) {
+          const a = (i / merlonCount) * Math.PI * 2;
+          const nearTurret = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+            (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.22
+          );
+          if (nearTurret) continue;
+          if (dmgStage >= 1 && i === 5) continue;
+          if (dmgStage >= 2 && (i === 17 || i === 11)) continue;
+          if (dmgStage >= 3 && (i === 23 || i === 1 || i === 13)) continue;
+          if (dmgStage >= 4 && (i === 7 || i === 19 || i === 4)) continue;
+          if (dmgStage >= 5 && (i === 10 || i === 16 || i === 22)) continue;
+
+          ctx.save();
+          ctx.rotate(a);
+          ctx.fillStyle = castle.hitFlash > 0.1 ? '#e2e8f0' : parapetColors[dmgStage];
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1;
+          ctx.fillRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
+          ctx.strokeRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
+          ctx.restore();
+        }
+      }
+
+      if (castle.noSpawnFlash > 0.02) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(248, 113, 113, ${castle.noSpawnFlash * 0.9})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, CASTLE_RADIUS + 10 + (1 - castle.noSpawnFlash) * 14, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
       }
 
-      // 4 Fortified outer corner spires
-      const spireAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
-      spireAngles.forEach((sa, si) => {
-        const sx = Math.cos(sa) * lr;
-        const sy = Math.sin(sa) * lr;
-        const spireCrumbled = dmgStage >= 5 && si < 2;
-        ctx.save();
-        ctx.translate(sx, sy);
+      // Inner courtyard floor
+      const floorR = CASTLE_RADIUS - 11;
+      const floorGrad = ctx.createRadialGradient(-8, -8, 4, 0, 0, floorR);
+      if (isStickAge) {
+        floorGrad.addColorStop(0, dmgStage >= 4 ? '#473626' : '#5e4934');
+        floorGrad.addColorStop(1, dmgStage >= 4 ? '#2e2217' : '#3d2f21');
+      } else if (dmgStage >= 4) {
+        floorGrad.addColorStop(0, '#3a3432');
+        floorGrad.addColorStop(1, '#262220');
+      } else {
+        floorGrad.addColorStop(0, '#44546a');
+        floorGrad.addColorStop(1, '#2c384a');
+      }
+      ctx.fillStyle = floorGrad;
+      ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, floorR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.save();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, floorR * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.2;
         ctx.beginPath();
-        ctx.arc(2, 2.5, 12, 0, Math.PI * 2);
+        ctx.moveTo(Math.cos(a) * (floorR * 0.68), Math.sin(a) * (floorR * 0.68));
+        ctx.lineTo(Math.cos(a) * floorR, Math.sin(a) * floorR);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Wall cracks scaling across damage stages 1..5
+      if (dmgStage >= 1) {
+        const crackAngles = [0.2, 1.9, 3.6, 5.1, 0.95, 2.75, 4.4, 5.85, 1.45, 3.15];
+        const crackCount = Math.min(crackAngles.length, dmgStage * 2);
+        ctx.strokeStyle = isStickAge ? 'rgba(30, 14, 4, 0.85)' : 'rgba(15, 23, 42, 0.85)';
+        ctx.lineWidth = dmgStage >= 4 ? 2.4 : dmgStage >= 2 ? 1.9 : 1.4;
+        for (let i = 0; i < crackCount; i++) {
+          const a = crackAngles[i];
+          const r1 = CASTLE_RADIUS;
+          const r2 = CASTLE_RADIUS - (7 + dmgStage * 2);
+          const midA = a + (i % 2 === 0 ? 0.08 : -0.08);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(midA) * ((r1 + r2) / 2), Math.sin(midA) * ((r1 + r2) / 2));
+          ctx.lineTo(Math.cos(a - 0.04) * r2, Math.sin(a - 0.04) * r2);
+          ctx.stroke();
+        }
+      }
+
+      // 4 Corner Watchtower Spires (Age II timber & thatch -> Age III stone & royal-blue slate)
+      const turretOffset = CASTLE_RADIUS - 1;
+      const crumbledCount = dmgStage >= 5 ? 4 : dmgStage === 4 ? 3 : dmgStage === 3 ? 2 : dmgStage === 2 ? 1 : 0;
+      const baseTurretR = isStickAge ? 15.5 : 19;
+      const roofTurretR = isStickAge ? 12 : 15;
+
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const tx = Math.cos(a) * turretOffset;
+        const ty = Math.sin(a) * turretOffset;
+        const isCrumbled = i < crumbledCount;
+
+        ctx.save();
+        ctx.translate(tx, ty);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.beginPath();
+        ctx.arc(3, 3.8, baseTurretR + 1.5, 0, Math.PI * 2);
         ctx.fill();
 
-        if (spireCrumbled) {
-          ctx.fillStyle = '#334155';
+        if (isCrumbled) {
+          ctx.fillStyle = isStickAge ? '#451a03' : '#334155';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseTurretR - 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isStickAge ? '#78350f' : '#475569';
+          ctx.fillRect(-7, -4, 5.5, 5.2);
+          ctx.fillRect(1.5, 1, 5.5, 4.6);
+
+          if (dmgStage >= 4) {
+            const flick = 0.75 + 0.25 * Math.sin(time * 16 + i * 2);
+            ctx.fillStyle = `rgba(249, 115, 22, ${0.85 * flick})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, 8.5 * flick, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(253, 224, 71, ${0.9 * flick})`;
+            ctx.beginPath();
+            ctx.arc(0, -1, 4.2 * flick, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = isStickAge ? '#78350f' : dmgStage >= 2 ? '#94a3b8' : '#cbd5e1';
+          ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseTurretR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          const roofGrad = ctx.createRadialGradient(-4, -4, 1.5, 0, 0, roofTurretR);
+          if (isStickAge) {
+            roofGrad.addColorStop(0, '#d4a24c');
+            roofGrad.addColorStop(0.6, '#9c6a24');
+            roofGrad.addColorStop(1, '#5e3c12');
+          } else {
+            roofGrad.addColorStop(0, '#60a5fa');
+            roofGrad.addColorStop(0.55, '#2563eb');
+            roofGrad.addColorStop(1, '#1e3a8a');
+          }
+          ctx.fillStyle = roofGrad;
           ctx.strokeStyle = '#0f172a';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(0, 0, 9.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = '#cbd5e1';
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
+          ctx.arc(0, 0, roofTurretR, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          const sGrad = ctx.createRadialGradient(-2.2, -2.2, 0.8, 0, 0, 8.6);
-          sGrad.addColorStop(0, '#60a5fa');
-          sGrad.addColorStop(0.55, '#2563eb');
-          sGrad.addColorStop(1, '#1e3a8a');
-          ctx.fillStyle = sGrad;
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.arc(0, 0, 8.6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
-          ctx.lineWidth = 0.8;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+          ctx.lineWidth = 1;
           for (let s = 0; s < 8; s++) {
-            const ra = (s / 8) * Math.PI * 2;
+            const sa = (s / 8) * Math.PI * 2;
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.lineTo(Math.cos(ra) * 8.6, Math.sin(ra) * 8.6);
+            ctx.lineTo(Math.cos(sa) * roofTurretR, Math.sin(sa) * roofTurretR);
             ctx.stroke();
           }
 
-          ctx.fillStyle = '#fbbf24';
-          ctx.strokeStyle = '#78350f';
-          ctx.lineWidth = 0.75;
+          ctx.fillStyle = isStickAge ? '#78350f' : '#fbbf24';
+          ctx.strokeStyle = isStickAge ? '#2e1808' : '#78350f';
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+          ctx.arc(0, 0, isStickAge ? 2.4 : 3.4, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
         ctx.restore();
-      });
-    }
-
-    // Outer sloped stone foundation skirt
-    ctx.fillStyle = '#334155';
-    ctx.beginPath();
-    ctx.arc(0, 0, CASTLE_RADIUS + 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Scattered fallen rectangular stone bricks & rubble around outer perimeter
-    if (dmgStage >= 1) {
-      const rubbleCount = dmgStage * 6;
-      const rubbleColors = ['#475569', '#64748b', '#334155', '#788496'];
-      for (let i = 0; i < rubbleCount; i++) {
-        const a = i * 2.399 + 0.35;
-        const r = outerWallR + 4 + (i % 4) * 3.8;
-        ctx.save();
-        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.rotate(i * 1.15);
-        ctx.fillStyle = rubbleColors[i % rubbleColors.length];
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 0.7;
-        const bw = 3.6 + (i % 3) * 1.4;
-        const bh = 2.4 + (i % 2) * 1.1;
-        ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
-        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
-        ctx.restore();
       }
-    }
-
-    // Main round stone curtain wall
-    ctx.fillStyle = castle.hitFlash > 0.1 ? '#cbd5e1' : wallColors[dmgStage];
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, CASTLE_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Crenellated stone merlons (battlements) around the outer parapet — bricks progressively knocked out
-    const merlonCount = 24;
-    for (let i = 0; i < merlonCount; i++) {
-      const a = (i / merlonCount) * Math.PI * 2;
-      const nearTurret = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
-        (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.22
-      );
-      if (nearTurret) continue;
-      if (dmgStage >= 1 && i === 5) continue;
-      if (dmgStage >= 2 && (i === 17 || i === 11)) continue;
-      if (dmgStage >= 3 && (i === 23 || i === 1 || i === 13)) continue;
-      if (dmgStage >= 4 && (i === 7 || i === 19 || i === 4)) continue;
-      if (dmgStage >= 5 && (i === 10 || i === 16 || i === 22)) continue;
-
-      ctx.save();
-      ctx.rotate(a);
-      ctx.fillStyle = castle.hitFlash > 0.1 ? '#e2e8f0' : parapetColors[dmgStage];
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 1;
-      ctx.fillRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
-      ctx.strokeRect(CASTLE_RADIUS - 5.5, -3.5, 6.5, 7);
-      ctx.restore();
-    }
-
-    // Expanding red warning ring if player clicks inside the keep trying to spawn
-    if (castle.noSpawnFlash > 0.02) {
-      ctx.save();
-      ctx.strokeStyle = `rgba(248, 113, 113, ${castle.noSpawnFlash * 0.9})`;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([7, 6]);
-      ctx.beginPath();
-      ctx.arc(0, 0, CASTLE_RADIUS + 10 + (1 - castle.noSpawnFlash) * 14, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Inner round keep courtyard floor with flagstone paving
-    const floorR = CASTLE_RADIUS - 11;
-    const floorGrad = ctx.createRadialGradient(-8, -8, 4, 0, 0, floorR);
-    if (dmgStage >= 4) {
-      floorGrad.addColorStop(0, '#3a3432');
-      floorGrad.addColorStop(1, '#262220');
-    } else {
-      floorGrad.addColorStop(0, '#44546a');
-      floorGrad.addColorStop(1, '#2c384a');
-    }
-    ctx.fillStyle = floorGrad;
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, floorR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Subtle concentric flagstone mortar seams inside courtyard
-    ctx.save();
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, floorR * 0.68, 0, Math.PI * 2);
-    ctx.stroke();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * (floorR * 0.68), Math.sin(a) * (floorR * 0.68));
-      ctx.lineTo(Math.cos(a) * floorR, Math.sin(a) * floorR);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Wall cracks scaling across damage stages 1..5 (natural dark stone fractures)
-    if (dmgStage >= 1) {
-      const crackAngles = [0.2, 1.9, 3.6, 5.1, 0.95, 2.75, 4.4, 5.85, 1.45, 3.15];
-      const crackCount = Math.min(crackAngles.length, dmgStage * 2);
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.lineWidth = dmgStage >= 4 ? 2.4 : dmgStage >= 2 ? 1.9 : 1.4;
-      for (let i = 0; i < crackCount; i++) {
-        const a = crackAngles[i];
-        const r1 = CASTLE_RADIUS;
-        const r2 = CASTLE_RADIUS - (7 + dmgStage * 2);
-        const midA = a + (i % 2 === 0 ? 0.08 : -0.08);
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
-        ctx.lineTo(Math.cos(midA) * ((r1 + r2) / 2), Math.sin(midA) * ((r1 + r2) / 2));
-        ctx.lineTo(Math.cos(a - 0.04) * r2, Math.sin(a - 0.04) * r2);
-        ctx.stroke();
-      }
-    }
-
-    // 4 Corner Watchtower Spires around the round keep
-    const turretOffset = CASTLE_RADIUS - 1;
-    const crumbledCount = dmgStage >= 5 ? 4 : dmgStage === 4 ? 3 : dmgStage === 3 ? 2 : dmgStage === 2 ? 1 : 0;
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const tx = Math.cos(a) * turretOffset;
-      const ty = Math.sin(a) * turretOffset;
-      const isCrumbled = i < crumbledCount;
-
-      ctx.save();
-      ctx.translate(tx, ty);
-
-      // Tower drop shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-      ctx.beginPath();
-      ctx.arc(3, 3.8, 20.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (isCrumbled) {
-        // Jagged crumbled masonry stump
-        ctx.fillStyle = '#334155';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(0, 0, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Broken inner stone blocks
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(-7.5, -4.5, 6, 5.8);
-        ctx.fillRect(1.5, 1, 6, 5);
-
-        if (dmgStage >= 4) {
-          const flick = 0.75 + 0.25 * Math.sin(time * 16 + i * 2);
-          ctx.fillStyle = `rgba(249, 115, 22, ${0.85 * flick})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, 8.5 * flick, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(253, 224, 71, ${0.9 * flick})`;
-          ctx.beginPath();
-          ctx.arc(0, -1, 4.2 * flick, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // Stone machicolation turret base ring
-        ctx.fillStyle = dmgStage >= 2 ? '#94a3b8' : '#cbd5e1';
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.arc(0, 0, 19, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Conical royal blue slate spire roof
-        const roofGrad = ctx.createRadialGradient(-4, -4, 1.5, 0, 0, 15);
-        roofGrad.addColorStop(0, '#60a5fa');
-        roofGrad.addColorStop(0.55, '#2563eb');
-        roofGrad.addColorStop(1, '#1e3a8a');
-        ctx.fillStyle = roofGrad;
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Radial roof shingle ribs
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
-        ctx.lineWidth = 1;
-        for (let s = 0; s < 8; s++) {
-          const sa = (s / 8) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(sa) * 15, Math.sin(sa) * 15);
-          ctx.stroke();
-        }
-
-        // Gleaming golden spire finial tip
-        ctx.fillStyle = '#fbbf24';
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
     }
 
     // Diegetic Royal War-Map Table inside upper keep courtyard (Master Tactician perk)
@@ -5122,6 +5423,7 @@
     if (perkRerollBtn) {
       perkRerollBtn.disabled = gold < PERK_REROLL_COST;
     }
+    updateAgeUI();
   }
 
   function selectUnit(type) {
@@ -5137,6 +5439,7 @@
     castle.hp = CASTLE_MAX_HP;
     castle.hitFlash = 0;
     gold = STARTING_GOLD;
+    castleAge = 1;
     wave = 1;
     kills = 0;
     deployedTotal = 0;
@@ -5201,6 +5504,7 @@
     renderPerkBar();
     castle.hp = CASTLE_MAX_HP;
     castle.maxHp = CASTLE_MAX_HP;
+    castleAge = 1;
     gold = STARTING_GOLD;
 
     pauseCard.classList.add('hidden');
@@ -5377,6 +5681,10 @@
 
   btnPause.addEventListener('click', togglePause);
   perkRerollBtn.addEventListener('click', rerollPerks);
+
+  if (btnAgeUp) {
+    btnAgeUp.addEventListener('click', upgradeCastleAge);
+  }
 
   btnStart.addEventListener('click', () => {
     sfx.init();
@@ -5907,6 +6215,7 @@
     music.stopAll();
 
     gold = Number(params.get('gold') ?? 12);
+    castleAge = Math.max(1, Math.min(3, Number(params.get('age') ?? 1) || 1));
     const hpPct = Math.max(1, Math.min(100, Number(params.get('hp') ?? 100)));
     castle.maxHp = CASTLE_MAX_HP;
     castle.hp = (hpPct / 100) * castle.maxHp;
@@ -5974,32 +6283,98 @@
       openPerkPicker();
     }
 
-    // Compact floating sandbox toolbar (hidden during ?hidebar=1 for clean screenshots)
+    // Clean grouped floating sandbox toolbar (hidden during ?hidebar=1 for clean screenshots)
     if (params.get('hidebar') !== '1') {
       const bar = document.createElement('div');
       bar.style.cssText =
-        'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;gap:6px;padding:7px 10px;background:rgba(15,23,42,0.92);border:1px solid rgba(251,191,36,0.45);border-radius:12px;backdrop-filter:blur(8px);font-family:inherit;';
-      const mkBtn = (label, fn) => {
+        'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px 12px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.28);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(10px);font-family:inherit;';
+
+      const mkGroup = (title) => {
+        const g = document.createElement('div');
+        g.style.cssText =
+          'display:flex;align-items:center;gap:4px;padding:3px 6px;background:rgba(30,41,59,0.75);border:1px solid rgba(148,163,184,0.18);border-radius:9px;';
+        if (title) {
+          const lbl = document.createElement('span');
+          lbl.textContent = title;
+          lbl.style.cssText =
+            'font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;margin-right:2px;';
+          g.appendChild(lbl);
+        }
+        bar.appendChild(g);
+        return g;
+      };
+
+      const mkVal = (parent, text) => {
+        const s = document.createElement('span');
+        s.textContent = text;
+        s.style.cssText =
+          'font-size:11px;font-weight:800;color:#fde047;min-width:22px;text-align:center;font-variant-numeric:tabular-nums;';
+        parent.appendChild(s);
+        return s;
+      };
+
+      const mkBtn = (parent, label, fn, accent = false) => {
         const b = document.createElement('button');
         b.textContent = label;
-        b.style.cssText =
-          'padding:4px 9px;font-size:11px;font-weight:700;color:#f8fafc;background:rgba(51,65,85,0.85);border:1px solid rgba(148,163,184,0.3);border-radius:7px;cursor:pointer;';
+        b.style.cssText = accent
+          ? 'padding:4px 8px;font-size:11px;font-weight:800;color:#0f172a;background:#fbbf24;border:none;border-radius:6px;cursor:pointer;'
+          : 'padding:4px 8px;font-size:11px;font-weight:700;color:#e2e8f0;background:rgba(51,65,85,0.85);border:1px solid rgba(148,163,184,0.28);border-radius:6px;cursor:pointer;';
         b.addEventListener('click', (e) => {
           e.stopPropagation();
           fn();
+          syncSandboxBar();
           updateHUD();
         });
-        bar.appendChild(b);
+        parent.appendChild(b);
+        return b;
       };
-      mkBtn('HP 100%', () => { castle.hp = castle.maxHp; });
-      mkBtn('HP 65%', () => { castle.hp = castle.maxHp * 0.65; });
-      mkBtn('HP 35%', () => { castle.hp = castle.maxHp * 0.35; });
-      mkBtn('HP 15%', () => { castle.hp = castle.maxHp * 0.15; });
-      mkBtn('Walls +1', () => { activePerks.castle_repair = ((activePerks.castle_repair || 0) + 1) % 4; if (!activePerks.castle_repair) delete activePerks.castle_repair; renderPerkBar(); });
-      mkBtn('All Perks', () => { PERK_POOL.forEach((p) => { activePerks[p.id] = activePerks[p.id] || 1; }); renderPerkBar(); });
-      mkBtn('Clear Perks', () => { activePerks = {}; renderPerkBar(); });
-      mkBtn('Perk Picker', () => { openPerkPicker(); });
-      mkBtn('Hit Castle', () => { damageCastle(castle.maxHp * 0.12); });
+
+      // Age group (- / label / +)
+      const gAge = mkGroup('Age');
+      mkBtn(gAge, '−', () => { castleAge = Math.max(1, castleAge - 1); });
+      const ageValEl = mkVal(gAge, 'I');
+      mkBtn(gAge, '+', () => { castleAge = Math.min(AGES.length, castleAge + 1); });
+
+      // Walls group (- / count / +)
+      const gWalls = mkGroup('Walls');
+      mkBtn(gWalls, '−', () => {
+        const next = Math.max(0, (activePerks.castle_repair || 0) - 1);
+        if (next > 0) activePerks.castle_repair = next;
+        else delete activePerks.castle_repair;
+        renderPerkBar();
+      });
+      const wallValEl = mkVal(gWalls, '0');
+      mkBtn(gWalls, '+', () => {
+        activePerks.castle_repair = Math.min(3, (activePerks.castle_repair || 0) + 1);
+        renderPerkBar();
+      });
+
+      // HP group
+      const gHp = mkGroup('HP');
+      mkBtn(gHp, '100%', () => { castle.hp = castle.maxHp; });
+      mkBtn(gHp, '60%', () => { castle.hp = castle.maxHp * 0.6; });
+      mkBtn(gHp, '25%', () => { castle.hp = castle.maxHp * 0.25; });
+      mkBtn(gHp, 'Hit', () => { damageCastle(castle.maxHp * 0.12); });
+
+      // Economy & Perks group
+      const gPerks = mkGroup('Perks');
+      mkBtn(gPerks, '+20g', () => { gold += 20; });
+      mkBtn(gPerks, 'All', () => {
+        PERK_POOL.forEach((p) => { activePerks[p.id] = activePerks[p.id] || 1; });
+        renderPerkBar();
+      });
+      mkBtn(gPerks, 'Clear', () => {
+        activePerks = {};
+        renderPerkBar();
+      });
+      mkBtn(gPerks, 'Perk Modal', () => { openPerkPicker(); }, true);
+
+      function syncSandboxBar() {
+        ageValEl.textContent = (AGES[castleAge - 1] || AGES[0]).roman;
+        wallValEl.textContent = String(Math.min(3, activePerks.castle_repair || 0));
+      }
+      syncSandboxBar();
+
       bar.addEventListener('mousedown', (e) => e.stopPropagation());
       document.body.appendChild(bar);
     }
