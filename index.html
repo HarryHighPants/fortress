@@ -10,9 +10,26 @@
   <div id="game-wrapper">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Minimal Top Controls (z-index above overlay so perks stay visible while picking) -->
+    <!-- Minimal Top Controls (z-index above overlay so perks, health & gold stay visible while picking) -->
     <header id="top-hud">
-      <div id="perk-bar" class="hud-group perk-bar" aria-label="Active Perks"></div>
+      <div class="hud-left">
+        <div id="hud-vitals" class="hud-group hidden">
+          <div class="stat-pill health-pill" id="hud-health-pill" title="Castle Health">
+            <span class="stat-icon">🏰</span>
+            <div class="health-bar-wrap">
+              <div class="health-bar-track">
+                <div id="hud-hp-fill" class="health-bar-fill" style="width: 100%"></div>
+              </div>
+            </div>
+            <span id="hud-hp-val" class="stat-value hp-text">100%</span>
+          </div>
+          <div class="stat-pill gold-pill" id="hud-gold-pill" title="Bank Balance">
+            <span class="stat-icon">🪙</span>
+            <span id="hud-gold-val" class="stat-value gold-text">5</span>
+          </div>
+        </div>
+        <div id="perk-bar" class="hud-group perk-bar" aria-label="Active Perks"></div>
+      </div>
       <div class="hud-group">
         <button id="btn-sound" class="icon-btn" title="Mute (M)">🔊</button>
         <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
@@ -25,32 +42,53 @@
         <div class="badge">10 WAVES • 360° CASTLE DEFENSE</div>
         <h1>Fortress</h1>
 
-        <!-- Live Looping Matchup Sandbox + Tidy 3-Row "Countered By" Chart -->
+        <!-- Live Interactive Matchup Sandbox + Silhouette-First Counter Chart -->
         <div class="rps-hero">
-          <div class="rps-hero-title">UNIT COUNTERS</div>
+          <div class="rps-hero-title">UNIT COUNTERS • PRESS 1, 2 OR 3 TO TRY</div>
           <canvas id="demo-canvas" class="demo-canvas" width="440" height="118"></canvas>
           <div class="demo-rows" id="demo-pills">
             <button type="button" class="demo-row active" data-step="0">
-              <span class="demo-unit enemy">Cavalry</span>
-              <span class="demo-mid">countered by</span>
-              <span class="demo-unit player">Pikemen [1]</span>
+              <span class="demo-side player-side">
+                <span class="demo-key">1</span>
+                <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="player"></canvas>
+                <span class="demo-unit player">Pikemen</span>
+              </span>
+              <span class="demo-mid">halt</span>
+              <span class="demo-side enemy-side">
+                <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="enemy"></canvas>
+                <span class="demo-unit enemy">Cavalry</span>
+              </span>
             </button>
             <button type="button" class="demo-row" data-step="1">
-              <span class="demo-unit enemy">Pikemen</span>
-              <span class="demo-mid">countered by</span>
-              <span class="demo-unit player">Archers [2]</span>
+              <span class="demo-side player-side">
+                <span class="demo-key">2</span>
+                <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="player"></canvas>
+                <span class="demo-unit player">Archers</span>
+              </span>
+              <span class="demo-mid">snipe</span>
+              <span class="demo-side enemy-side">
+                <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="enemy"></canvas>
+                <span class="demo-unit enemy">Pikemen</span>
+              </span>
             </button>
             <button type="button" class="demo-row" data-step="2">
-              <span class="demo-unit enemy">Archers</span>
-              <span class="demo-mid">countered by</span>
-              <span class="demo-unit player">Cavalry [3]</span>
+              <span class="demo-side player-side">
+                <span class="demo-key">3</span>
+                <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="player"></canvas>
+                <span class="demo-unit player">Cavalry</span>
+              </span>
+              <span class="demo-mid">rush</span>
+              <span class="demo-side enemy-side">
+                <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="enemy"></canvas>
+                <span class="demo-unit enemy">Archers</span>
+              </span>
             </button>
           </div>
         </div>
 
         <div class="start-highlights">
           <div class="highlight-pill">🏰 Survive <strong>10 Waves</strong> from every direction</div>
-          <div class="highlight-pill">🧭 Press <code>1</code> <code>2</code> <code>3</code> to switch troop type and <strong>click</strong> to train</div>
+          <div class="highlight-pill">🧭 Press <code>1</code> <code>2</code> <code>3</code> to switch troop type and <strong>click</strong> to deploy (<strong>1 gold</strong> each)</div>
         </div>
 
         <button id="btn-start" class="primary-btn">Defend the Castle</button>
@@ -69,7 +107,7 @@
             <span id="final-kills" class="final-val">0</span>
           </div>
           <div class="final-stat">
-            <span class="final-label">Troops Trained</span>
+            <span class="final-label">Troops Deployed</span>
             <span id="final-deployed" class="final-val">0</span>
           </div>
         </div>
@@ -82,15 +120,15 @@
         <p class="subtitle">You held the keep through all 10 waves and crushed the final assault.</p>
         <div class="final-stats">
           <div class="final-stat">
-            <span class="final-label">Castle HP Left</span>
-            <span id="victory-hp" class="final-val">500</span>
+            <span class="final-label">Castle Health</span>
+            <span id="victory-hp" class="final-val">100%</span>
           </div>
           <div class="final-stat">
             <span class="final-label">Enemies Defeated</span>
             <span id="victory-kills" class="final-val">0</span>
           </div>
           <div class="final-stat">
-            <span class="final-label">Troops Trained</span>
+            <span class="final-label">Troops Deployed</span>
             <span id="victory-deployed" class="final-val">0</span>
           </div>
         </div>
@@ -101,6 +139,21 @@
         <div class="badge victory" id="perk-wave-badge">WAVE 1 CLEARED</div>
         <h1>Choose a Perk</h1>
         <p class="subtitle" id="perk-subtitle">Pick 1 upgrade before the next wave!</p>
+        <div class="between-round-stats">
+          <div class="between-stat">
+            <span class="between-stat-label">🏰 Castle Health</span>
+            <div class="between-hp-row">
+              <div class="health-bar-track between-track">
+                <div id="perk-hp-fill" class="health-bar-fill" style="width: 100%"></div>
+              </div>
+              <span id="perk-hp-val" class="between-stat-val hp-text">100%</span>
+            </div>
+          </div>
+          <div class="between-stat">
+            <span class="between-stat-label">🪙 Bank Balance</span>
+            <span id="perk-gold-val" class="between-stat-val gold-text">5 gold</span>
+          </div>
+        </div>
         <div id="perk-choices" class="perk-grid"></div>
       </div>
 
@@ -111,25 +164,59 @@
           <div class="rps-hero-title">UNIT COUNTERS</div>
           <div class="demo-rows static-rows">
             <div class="demo-row">
-              <span class="demo-unit enemy">Cavalry</span>
-              <span class="demo-mid">countered by</span>
-              <span class="demo-unit player">Pikemen [1]</span>
+              <span class="demo-side player-side">
+                <span class="demo-key">1</span>
+                <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="player"></canvas>
+                <span class="demo-unit player">Pikemen</span>
+              </span>
+              <span class="demo-mid">halt</span>
+              <span class="demo-side enemy-side">
+                <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="enemy"></canvas>
+                <span class="demo-unit enemy">Cavalry</span>
+              </span>
             </div>
             <div class="demo-row">
-              <span class="demo-unit enemy">Pikemen</span>
-              <span class="demo-mid">countered by</span>
-              <span class="demo-unit player">Archers [2]</span>
+              <span class="demo-side player-side">
+                <span class="demo-key">2</span>
+                <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="player"></canvas>
+                <span class="demo-unit player">Archers</span>
+              </span>
+              <span class="demo-mid">snipe</span>
+              <span class="demo-side enemy-side">
+                <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="enemy"></canvas>
+                <span class="demo-unit enemy">Pikemen</span>
+              </span>
             </div>
             <div class="demo-row">
-              <span class="demo-unit enemy">Archers</span>
-              <span class="demo-mid">countered by</span>
-              <span class="demo-unit player">Cavalry [3]</span>
+              <span class="demo-side player-side">
+                <span class="demo-key">3</span>
+                <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="player"></canvas>
+                <span class="demo-unit player">Cavalry</span>
+              </span>
+              <span class="demo-mid">rush</span>
+              <span class="demo-side enemy-side">
+                <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="enemy"></canvas>
+                <span class="demo-unit enemy">Archers</span>
+              </span>
             </div>
+          </div>
+        </div>
+        <div class="audio-controls">
+          <div class="audio-row">
+            <label for="slider-music" class="audio-label">🎵 Music</label>
+            <input id="slider-music" class="audio-slider" type="range" min="0" max="100" step="1" value="25" />
+            <span id="val-music" class="audio-val">25%</span>
+          </div>
+          <div class="audio-row">
+            <label for="slider-sfx" class="audio-label">🔊 SFX</label>
+            <input id="slider-sfx" class="audio-slider" type="range" min="0" max="100" step="1" value="100" />
+            <span id="val-sfx" class="audio-val">100%</span>
           </div>
         </div>
         <div class="pause-actions">
           <button id="btn-resume" class="primary-btn">Resume</button>
           <button id="btn-restart-pause" class="secondary-btn">Restart</button>
+          <button id="btn-exit-menu" class="secondary-btn danger-btn">Exit</button>
         </div>
       </div>
     </div>

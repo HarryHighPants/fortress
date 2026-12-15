@@ -9,19 +9,20 @@
       id: 'melee',
       name: 'Pikemen',
       icon: '🛡️',
-      cost: 10,
-      trainTime: 0.46,
+      cost: 1,
       hp: 125,
       speed: 32,
       damage: 18,
       range: 24,
       attackCooldown: 0.95,
       radius: 9,
-      bounty: 3,
+      bounty: 0.3,
       beats: 'cavalry',
       losesTo: 'ranged',
+      critCallout: 'HALTED!',
       counteredByKey: '2',
       counteredByName: 'Archers',
+      counteredByVerb: 'snipe them',
       counteredByIcon: '🏹',
       playerColor: '#2563eb',
       playerAccent: '#93c5fd',
@@ -32,19 +33,20 @@
       id: 'ranged',
       name: 'Archers',
       icon: '🏹',
-      cost: 12,
-      trainTime: 0.56,
+      cost: 1,
       hp: 78,
       speed: 28,
       damage: 15,
       range: 145,
       attackCooldown: 1.12,
       radius: 8,
-      bounty: 3,
+      bounty: 0.3,
       beats: 'melee',
       losesTo: 'cavalry',
+      critCallout: 'SNIPED!',
       counteredByKey: '3',
       counteredByName: 'Cavalry',
+      counteredByVerb: 'rush them',
       counteredByIcon: '🐎',
       playerColor: '#2563eb',
       playerAccent: '#93c5fd',
@@ -55,19 +57,20 @@
       id: 'cavalry',
       name: 'Cavalry',
       icon: '🐎',
-      cost: 15,
-      trainTime: 0.7,
+      cost: 1,
       hp: 112,
       speed: 58,
       damage: 22,
       range: 24,
       attackCooldown: 0.88,
       radius: 14.5,
-      bounty: 4,
+      bounty: 0.4,
       beats: 'ranged',
       losesTo: 'melee',
+      critCallout: 'TRAMPLED!',
       counteredByKey: '1',
       counteredByName: 'Pikemen',
+      counteredByVerb: 'halt them',
       counteredByIcon: '🛡️',
       playerColor: '#2563eb',
       playerAccent: '#93c5fd',
@@ -80,9 +83,8 @@
   const BASE_COUNTER_MULT = 3.2;   // Huge bonus when attacking your favored matchup
   const DISADVANTAGE_MULT = 0.35;  // 65% damage reduction when hitting a counter
   const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
-  const MAX_QUEUE_ORDERS = 4;
   const MAX_WAVES = 10;
-  const STARTING_GOLD = 55;
+  const STARTING_GOLD = 5;
   const CASTLE_RADIUS = 72;
   const CASTLE_MAX_HP = 500;
 
@@ -117,37 +119,37 @@
       id: 'melee_power',
       icon: '🛡️',
       name: 'Sharpened Spears',
-      desc: 'Melee troops gain +25% damage and +25 max HP.',
+      desc: 'Pikemen gain +25% damage and +20% max HP.',
       apply: (m) => {
         m.meleeDmg *= 1.25;
-        m.meleeHp += 25;
+        m.meleeHpMult *= 1.2;
       },
     },
     {
       id: 'archer_power',
       icon: '🎯',
       name: 'Bodkin Arrows',
-      desc: 'Archers gain +25% damage and +28 attack range.',
+      desc: 'Archers gain +25% damage and +20% attack range.',
       apply: (m) => {
         m.rangedDmg *= 1.25;
-        m.rangedRange += 28;
+        m.rangedRangeMult *= 1.2;
       },
     },
     {
       id: 'cavalry_power',
       icon: '🌾',
       name: 'Heavy Barding',
-      desc: 'Cavalry gains +25% damage and +30 max HP.',
+      desc: 'Cavalry gain +25% damage and +25% max HP.',
       apply: (m) => {
         m.cavalryDmg *= 1.25;
-        m.cavalryHp += 30;
+        m.cavalryHpMult *= 1.25;
       },
     },
     {
       id: 'counter_mastery',
       icon: '🗺️',
       name: 'Master Tactician',
-      desc: 'Counter-matchup damage bonus increases by +0.6×.',
+      desc: 'Counter-matchup damage bonus increases by +60%.',
       apply: (m) => {
         m.counterBonus += 0.6;
       },
@@ -155,17 +157,17 @@
     {
       id: 'swift_muster',
       icon: '⚒️',
-      name: 'Swift Muster',
-      desc: 'All troops train 18% faster at the barracks.',
+      name: 'Forged Armor',
+      desc: 'All friendly troops gain +20% max HP.',
       apply: (m) => {
-        m.trainTimeMult *= 0.82;
+        m.globalHpMult *= 1.2;
       },
     },
     {
       id: 'war_drums',
       icon: '🥁',
       name: 'War Drums',
-      desc: 'All friendly troops march 18% faster.',
+      desc: 'All friendly troops march +18% faster.',
       apply: (m) => {
         m.speedMult *= 1.18;
       },
@@ -174,7 +176,7 @@
       id: 'volley_drills',
       icon: '⚔️',
       name: 'Relentless Drills',
-      desc: 'All friendly troops attack 16% faster.',
+      desc: 'All friendly troops attack +16% faster.',
       apply: (m) => {
         m.attackCooldownMult *= 0.84;
       },
@@ -183,29 +185,29 @@
       id: 'castle_repair',
       icon: '🧱',
       name: 'Stonework & Repair',
-      desc: 'Repair Castle for +120 HP and gain +40 max HP.',
+      desc: 'Repair Castle by +25% HP and increase max HP by +10%.',
       apply: () => {
-        castle.maxHp += 40;
-        castle.hp = Math.min(castle.maxHp, castle.hp + 120);
+        castle.maxHp = Math.round(castle.maxHp * 1.1);
+        castle.hp = Math.min(castle.maxHp, castle.hp + castle.maxHp * 0.25);
       },
     },
     {
       id: 'tax_collectors',
       icon: '💰',
       name: 'Royal Treasury',
-      desc: '+1.2 passive gold/sec and +20% enemy kill bounties.',
+      desc: '+35% passive gold income and +30% enemy kill bounties.',
       apply: (m) => {
-        m.passiveGoldBonus += 1.2;
-        m.bountyMult *= 1.2;
+        m.passiveGoldMult *= 1.35;
+        m.bountyMult *= 1.3;
       },
     },
     {
       id: 'quartermaster',
       icon: '📦',
       name: 'Quartermaster',
-      desc: 'Returning surviving troops refund +20% more of their cost.',
+      desc: 'Returning surviving troops refund +25% more of their cost.',
       apply: (m) => {
-        m.refundRate = Math.min(0.85, m.refundRate + 0.2);
+        m.refundRate = Math.min(1.0, m.refundRate + 0.25);
       },
     },
   ];
@@ -225,13 +227,38 @@
   // =========================================================================
   // MUSIC & WAVE-END AUDIO CONTROLLER
   // =========================================================================
+  const MUSIC_MAX_GAIN = 0.42;
+  const savedMusicVol = (() => {
+    try {
+      const raw = localStorage.getItem('fortress_music_vol');
+      if (raw !== null) {
+        const v = Number(raw);
+        if (Number.isFinite(v)) return Math.max(0, Math.min(1, v));
+      }
+    } catch {}
+    return 0.25;
+  })();
+  const savedSfxVol = (() => {
+    try {
+      const raw = localStorage.getItem('fortress_sfx_vol');
+      if (raw !== null) {
+        const v = Number(raw);
+        if (Number.isFinite(v)) return Math.max(0, Math.min(1, v));
+      }
+    } catch {}
+    return 1.0;
+  })();
+
   class MusicController {
     constructor() {
       this.tracks = {};
       this.currentEra = null;
-      this.targetVolume = 0.48;
+      this.musicVolume = savedMusicVol;
+      this.sfxVolume = savedSfxVol;
       this.muted = false;
       this.duckFactor = 1.0;
+      this.menuDuck = 1.0;
+      this.pauseDuck = 1.0;
       this.fadeRaf = null;
 
       Object.entries(ERA_CONFIG).forEach(([era, cfg]) => {
@@ -244,11 +271,31 @@
 
       this.waveEndAudio = new Audio('audio/wave_complete.m4a');
       this.waveEndAudio.preload = 'auto';
-      this.waveEndAudio.volume = 0.95;
+      this.waveEndAudio.volume = Math.max(0, Math.min(1, this.sfxVolume * 0.42));
       this.waveEndAudio.addEventListener('ended', () => {
         this.duckFactor = 1.0;
         this.applyVolume();
       });
+    }
+
+    getEffectiveVolume() {
+      return Math.max(
+        0,
+        Math.min(1, this.musicVolume * MUSIC_MAX_GAIN * this.duckFactor * this.menuDuck * this.pauseDuck)
+      );
+    }
+
+    setMusicVolume(vol) {
+      this.musicVolume = Math.max(0, Math.min(1, vol));
+      try {
+        localStorage.setItem('fortress_music_vol', String(this.musicVolume));
+      } catch {}
+      this.applyVolume();
+    }
+
+    setSfxVolume(vol) {
+      this.sfxVolume = Math.max(0, Math.min(1, vol));
+      this.waveEndAudio.volume = Math.max(0, Math.min(1, this.sfxVolume * 0.42));
     }
 
     setMuted(muted) {
@@ -263,15 +310,33 @@
       if (!this.currentEra) return;
       const active = this.tracks[this.currentEra];
       if (active) {
-        active.volume = Math.max(0, Math.min(1, this.targetVolume * this.duckFactor));
+        active.volume = this.getEffectiveVolume();
+      }
+    }
+
+    playMenu() {
+      this.menuDuck = 0.78;
+      this.pauseDuck = 1.0;
+      const track = this.tracks[1];
+      if (!track) return;
+      this.currentEra = 1;
+      track.muted = this.muted;
+      track.volume = this.getEffectiveVolume();
+      if (track.paused) {
+        track.play().catch(() => {});
       }
     }
 
     setEra(era, resetTime = false) {
+      this.menuDuck = 1.0;
+      this.pauseDuck = 1.0;
       if (this.currentEra === era && !resetTime) {
         const active = this.tracks[era];
-        if (active && active.paused) {
-          active.play().catch(() => {});
+        if (active) {
+          active.volume = this.getEffectiveVolume();
+          if (active.paused) {
+            active.play().catch(() => {});
+          }
         }
         return;
       }
@@ -295,7 +360,8 @@
         nextTrack.currentTime = 0;
       }
 
-      nextTrack.volume = prevTrack && !resetTime ? 0 : this.targetVolume * this.duckFactor;
+      nextTrack.muted = this.muted;
+      nextTrack.volume = prevTrack && prevTrack !== nextTrack && !resetTime ? 0 : this.getEffectiveVolume();
       nextTrack.play().catch(() => {});
 
       // Crossfade if switching between eras mid-game
@@ -307,7 +373,7 @@
 
         const step = (now) => {
           const t = Math.min(1, (now - start) / duration);
-          const goalVol = this.targetVolume * this.duckFactor;
+          const goalVol = this.getEffectiveVolume();
           prevTrack.volume = Math.max(0, startPrevVol * (1 - t));
           nextTrack.volume = Math.min(1, goalVol * t);
           if (t < 1) {
@@ -323,14 +389,20 @@
     }
 
     playWaveEnd() {
-      if (this.muted) return;
+      if (this.muted || this.sfxVolume <= 0) return;
       this.duckFactor = 0.45;
       this.applyVolume();
+      this.waveEndAudio.volume = Math.max(0, Math.min(1, this.sfxVolume * 0.42));
       this.waveEndAudio.currentTime = 0;
       this.waveEndAudio.play().catch(() => {
         this.duckFactor = 1.0;
         this.applyVolume();
       });
+    }
+
+    setPauseDuck(paused) {
+      this.pauseDuck = paused ? 0.55 : 1.0;
+      this.applyVolume();
     }
 
     pause() {
@@ -340,7 +412,9 @@
     }
 
     resume() {
+      this.pauseDuck = 1.0;
       if (this.currentEra && this.tracks[this.currentEra]) {
+        this.applyVolume();
         this.tracks[this.currentEra].play().catch(() => {});
       }
     }
@@ -357,6 +431,8 @@
       });
       this.currentEra = null;
       this.duckFactor = 1.0;
+      this.menuDuck = 1.0;
+      this.pauseDuck = 1.0;
     }
   }
 
@@ -368,6 +444,8 @@
   class SoundEngine {
     constructor() {
       this.ctx = null;
+      this.masterGain = null;
+      this.volume = savedSfxVol;
       this.muted = false;
       this.lastClash = 0;
       this.lastArrow = 0;
@@ -377,15 +455,34 @@
     init() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.volume * 2.2;
+          this.masterGain.connect(this.ctx.destination);
+        }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume();
       }
     }
 
+    setVolume(vol) {
+      this.volume = Math.max(0, Math.min(1, vol));
+      try {
+        localStorage.setItem('fortress_sfx_vol', String(this.volume));
+      } catch {}
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setValueAtTime(this.volume * 2.2, this.ctx.currentTime);
+      }
+    }
+
+    get out() {
+      return this.masterGain || (this.ctx ? this.ctx.destination : null);
+    }
+
     playQueueOrder() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -394,13 +491,13 @@
       osc.frequency.exponentialRampToValueAtTime(480, now + 0.08);
       gain.gain.setValueAtTime(0.08, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.11);
     }
 
     playSelect() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -409,13 +506,13 @@
       osc.frequency.exponentialRampToValueAtTime(680, now + 0.05);
       gain.gain.setValueAtTime(0.055, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.065);
     }
 
     playUnitTrained() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -424,13 +521,13 @@
       osc.frequency.exponentialRampToValueAtTime(420, now + 0.07);
       gain.gain.setValueAtTime(0.06, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.09);
     }
 
     playScoutAlert() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (now - this.lastAlert < 0.35) return;
       this.lastAlert = now;
@@ -441,14 +538,14 @@
         osc.frequency.setValueAtTime(freq, now + i * 0.09);
         gain.gain.setValueAtTime(0.05, now + i * 0.09);
         gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.16);
-        osc.connect(gain).connect(this.ctx.destination);
+        osc.connect(gain).connect(this.out);
         osc.start(now + i * 0.09);
         osc.stop(now + i * 0.09 + 0.17);
       });
     }
 
     playArrow() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (now - this.lastArrow < 0.07) return;
       this.lastArrow = now;
@@ -459,13 +556,13 @@
       osc.frequency.exponentialRampToValueAtTime(270, now + 0.07);
       gain.gain.setValueAtTime(0.032, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.085);
     }
 
     playHit(isCrit) {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (now - this.lastClash < 0.055) return;
       this.lastClash = now;
@@ -476,13 +573,13 @@
       osc.frequency.exponentialRampToValueAtTime(isCrit ? 220 : 90, now + 0.07);
       gain.gain.setValueAtTime(isCrit ? 0.06 : 0.022, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.085);
     }
 
     playCastleHit() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -491,13 +588,13 @@
       osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
       gain.gain.setValueAtTime(0.14, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.21);
     }
 
     playWaveHorn() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       [196, 293.66].forEach((freq, i) => {
         const osc = this.ctx.createOscillator();
@@ -507,14 +604,14 @@
         gain.gain.setValueAtTime(0.001, now);
         gain.gain.linearRampToValueAtTime(0.06, now + 0.08);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-        osc.connect(gain).connect(this.ctx.destination);
+        osc.connect(gain).connect(this.out);
         osc.start(now);
         osc.stop(now + 0.62);
       });
     }
 
     playError() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -523,9 +620,26 @@
       osc.frequency.linearRampToValueAtTime(120, now + 0.1);
       gain.gain.setValueAtTime(0.08, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out);
       osc.start(now);
       osc.stop(now + 0.13);
+    }
+
+    playOutOfGold() {
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [0, 0.09].forEach((offset, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(i === 0 ? 150 : 115, now + offset);
+        osc.frequency.linearRampToValueAtTime(i === 0 ? 120 : 90, now + offset + 0.075);
+        gain.gain.setValueAtTime(0.075, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.085);
+        osc.connect(gain).connect(this.out);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.09);
+      });
     }
   }
 
@@ -539,6 +653,14 @@
 
   const btnSound = document.getElementById('btn-sound');
   const btnPause = document.getElementById('btn-pause');
+  const hudVitals = document.getElementById('hud-vitals');
+  const hudHpFill = document.getElementById('hud-hp-fill');
+  const hudHpVal = document.getElementById('hud-hp-val');
+  const hudGoldPill = document.getElementById('hud-gold-pill');
+  const hudGoldVal = document.getElementById('hud-gold-val');
+  const perkHpFill = document.getElementById('perk-hp-fill');
+  const perkHpVal = document.getElementById('perk-hp-val');
+  const perkGoldVal = document.getElementById('perk-gold-val');
   const perkBarEl = document.getElementById('perk-bar');
   const demoCanvas = document.getElementById('demo-canvas');
   const demoCtx = demoCanvas ? demoCanvas.getContext('2d') : null;
@@ -557,6 +679,11 @@
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnResume = document.getElementById('btn-resume');
   const btnRestartPause = document.getElementById('btn-restart-pause');
+  const btnExitMenu = document.getElementById('btn-exit-menu');
+  const sliderMusic = document.getElementById('slider-music');
+  const valMusic = document.getElementById('val-music');
+  const sliderSfx = document.getElementById('slider-sfx');
+  const valSfx = document.getElementById('val-sfx');
 
   const finalWave = document.getElementById('final-wave');
   const finalKills = document.getElementById('final-kills');
@@ -601,18 +728,18 @@
   function createDefaultMods() {
     return {
       meleeDmg: 1,
-      meleeHp: 0,
+      meleeHpMult: 1,
       rangedDmg: 1,
-      rangedRange: 0,
+      rangedRangeMult: 1,
       cavalryDmg: 1,
-      cavalryHp: 0,
+      cavalryHpMult: 1,
+      globalHpMult: 1,
       counterBonus: 0,
-      trainTimeMult: 1,
       speedMult: 1,
       attackCooldownMult: 1,
-      passiveGoldBonus: 0,
+      passiveGoldMult: 1,
       bountyMult: 1,
-      refundRate: 0.2,
+      refundRate: 0.25,
     };
   }
 
@@ -625,7 +752,6 @@
   let floatingTexts = [];
   let deployPulses = [];
   let pendingSpawns = []; // { angle, type, count, timer, maxTimer, isBoss, alerted }
-  let trainingQueue = []; // { id, type, total, remaining, spawned, angle, dirLabel, timer, trainTime, costPerUnit }
   let scenery = [];
 
   let waveState = 'spawning'; // 'spawning' | 'clearing' | 'returning'
@@ -634,6 +760,9 @@
   let waveSurvivorsReturned = 0;
   let screenShake = 0;
   let waveBanner = null; // { title, subtitle, life, maxLife }
+  let tutorialPause = null; // { spawn, requiredType, delayTimer, active }
+  let seenEnemyTypes = new Set();
+  let lastCastleDmgTextTime = -1;
 
   const mouse = {
     x: centerX + 140,
@@ -712,7 +841,9 @@
     wave = waveNum;
     waveState = 'spawning';
 
-    music.setEra(era, waveNum === 1);
+    // Seamless continuation if menu music (Era 1) is already playing when Wave 1 begins
+    const keepMenuTrack = waveNum === 1 && music.currentEra === 1 && music.tracks[1] && !music.tracks[1].paused;
+    music.setEra(era, waveNum === 1 && !keepMenuTrack);
     waveBanner = {
       title: `WAVE ${wave} / ${MAX_WAVES}`,
       life: 2.6,
@@ -727,7 +858,14 @@
       const angle = baseAngle + (i / squadCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
       let type;
       if (wave === 1) {
-        type = UNIT_KEYS[i % 3];
+        // Wave 1: only Cavalry (teaches [1] Pikemen halt horses)
+        type = 'cavalry';
+      } else if (wave === 2) {
+        // Wave 2: introduces Pikemen first, then mixes Cavalry & Pikemen (teaches [2] Archers snipe spears)
+        type = i === 0 ? 'melee' : i % 2 === 0 ? 'melee' : 'cavalry';
+      } else if (wave === 3) {
+        // Wave 3: introduces Archers first, then mixes all 3 types (teaches [3] Cavalry rush bows)
+        type = i === 0 ? 'ranged' : UNIT_KEYS[i % 3];
       } else {
         type = UNIT_KEYS[Math.floor(Math.random() * UNIT_KEYS.length)];
       }
@@ -824,15 +962,16 @@
 
     if (team === 'player') {
       if (type === 'melee') {
-        finalHp += mods.meleeHp;
+        finalHp *= mods.meleeHpMult;
         finalDamage *= mods.meleeDmg;
       } else if (type === 'ranged') {
         finalDamage *= mods.rangedDmg;
-        finalRange += mods.rangedRange;
+        finalRange *= mods.rangedRangeMult;
       } else if (type === 'cavalry') {
-        finalHp += mods.cavalryHp;
+        finalHp *= mods.cavalryHpMult;
         finalDamage *= mods.cavalryDmg;
       }
+      finalHp *= mods.globalHpMult;
       finalSpeed *= mods.speedMult;
       finalCooldown *= mods.attackCooldownMult;
     }
@@ -865,76 +1004,90 @@
   }
 
   // =========================================================================
-  // PLAYER TRAINING QUEUE (Non-Instant, 1 Unit per Click)
+  // PLAYER TROOP DEPLOYMENT (Instant, 1 Gold per Troop)
   // =========================================================================
-  function queueTroopsAt(targetX, targetY) {
+  function triggerOutOfGoldFeedback(targetX, targetY) {
+    sfx.playOutOfGold();
+    castle.goldFlash = 1;
+    screenShake = Math.max(screenShake, 2.5);
+    addFloatingText(targetX, targetY - 12, 'NO GOLD!', '#f87171', 14.5);
+    if (hudGoldPill) {
+      hudGoldPill.classList.remove('gold-shake');
+      // Force reflow so rapid clicks retrigger the shake animation
+      void hudGoldPill.offsetWidth;
+      hudGoldPill.classList.add('gold-shake');
+    }
+  }
+
+  function deployTroopAt(targetX, targetY) {
     if (state !== 'playing' || waveState === 'returning') return;
     sfx.init();
 
-    if (trainingQueue.length >= MAX_QUEUE_ORDERS) {
-      sfx.playError();
-      addFloatingText(targetX, targetY - 12, `Queue Full (Max ${MAX_QUEUE_ORDERS})!`, '#f87171', 12);
-      return;
+    // During Waves 1-3 new-enemy tutorial pause, guide the player to deploy the counter unit first
+    if (tutorialPause && tutorialPause.active) {
+      if (selectedUnit !== tutorialPause.requiredType) {
+        const enemySpec = UNIT_TYPES[tutorialPause.spawn.type];
+        sfx.playError();
+        addFloatingText(
+          targetX,
+          targetY - 14,
+          `[${enemySpec.counteredByKey}] ${enemySpec.counteredByName} ${enemySpec.counteredByVerb}!`,
+          '#fde047',
+          13
+        );
+        return;
+      }
     }
 
     const spec = UNIT_TYPES[selectedUnit];
     if (gold < spec.cost) {
-      sfx.playError();
-      castle.goldFlash = 1;
+      triggerOutOfGoldFeedback(targetX, targetY);
       return;
     }
 
     gold -= spec.cost;
-    const trainDuration = spec.trainTime * mods.trainTimeMult;
     const angle = Math.atan2(targetY - centerY, targetX - centerX);
-
-    trainingQueue.push({
-      id: Math.random().toString(36).slice(2),
-      type: selectedUnit,
-      total: 1,
-      remaining: 1,
-      spawned: 0,
-      angle,
-      dirLabel: getCompassLabel(angle),
-      timer: trainDuration,
-      trainTime: trainDuration,
-      costPerUnit: spec.cost,
-    });
-
-    sfx.playQueueOrder();
-  }
-
-  function spawnTrainedUnit(order) {
-    const spec = UNIT_TYPES[order.type];
     const spawnRing = CASTLE_RADIUS + 18;
-    const col = (order.spawned % 5) - Math.min(order.total, 5) / 2 + 0.5;
-    const spreadA = order.angle + col * 0.13 + (Math.random() - 0.5) * 0.05;
+    const spreadA = angle + (Math.random() - 0.5) * 0.08;
     const x = centerX + Math.cos(spreadA) * spawnRing;
     const y = centerY + Math.sin(spreadA) * spawnRing;
 
     units.push(
       createUnit({
         team: 'player',
-        type: order.type,
+        type: selectedUnit,
         x,
         y,
-        marchAngle: order.angle + (Math.random() - 0.5) * 0.07,
+        marchAngle: angle + (Math.random() - 0.5) * 0.07,
       })
     );
 
-    order.spawned++;
-    order.remaining--;
     deployedTotal++;
 
     deployPulses.push({
-      angle: order.angle,
+      angle,
       radius: CASTLE_RADIUS + 6,
       life: 0.35,
       maxLife: 0.35,
       color: spec.playerColor,
     });
 
+    addFloatingText(targetX, targetY - 12, `-${spec.cost}g`, '#fbbf24', 13.5);
     sfx.playUnitTrained();
+
+    if (tutorialPause && tutorialPause.active) {
+      const enemySpec = UNIT_TYPES[tutorialPause.spawn.type];
+      tutorialPause = null;
+      addFloatingText(
+        centerX,
+        centerY - CASTLE_RADIUS - 26,
+        `${enemySpec.counteredByName} deployed!`,
+        '#4ade80',
+        14
+      );
+    }
+
+    updateHUD();
   }
 
   // =========================================================================
@@ -976,7 +1129,8 @@
     }
 
     if (isCrit && Math.random() < 0.5) {
-      addFloatingText(target.x, target.y - 14, 'COUNTER!', '#fde047', 11.5);
+      const callout = UNIT_TYPES[attacker.type].critCallout || 'COUNTER!';
+      addFloatingText(target.x, target.y - 14, callout, '#fde047', 11.5);
     }
 
     if (target.hp <= 0) {
@@ -1005,9 +1159,13 @@
     if (u.team === 'enemy') {
       kills++;
       const baseReward = spec.bounty * (u.isBoss ? 3 : 1);
-      const reward = Math.max(1, Math.round(baseReward * mods.bountyMult));
+      const reward = baseReward * mods.bountyMult;
+      const prevWhole = Math.floor(gold);
       gold += reward;
-      addFloatingText(u.x, u.y - 8, `+${reward}g`, '#fbbf24', u.isBoss ? 14 : 11);
+      const gainedWhole = Math.floor(gold) - prevWhole;
+      if (gainedWhole > 0) {
+        addFloatingText(u.x, u.y - 8, `+${gainedWhole}g`, '#fbbf24', u.isBoss ? 14 : 11);
+      }
     }
   }
 
@@ -1058,6 +1216,43 @@
       if (waveBanner.life <= 0) waveBanner = null;
     }
 
+    // Waves 1-3 tutorial pause: first time each new enemy type warns on screen, pause until counter is deployed
+    if (wave <= 3 && !tutorialPause) {
+      const unseenSpawn = pendingSpawns.find(
+        (sp) => sp.timer <= EARLY_WARNING_LEAD && !seenEnemyTypes.has(sp.type)
+      );
+      if (unseenSpawn) {
+        seenEnemyTypes.add(unseenSpawn.type);
+        tutorialPause = {
+          spawn: unseenSpawn,
+          requiredType: UNIT_TYPES[unseenSpawn.type].losesTo,
+          delayTimer: 0.45,
+          active: false,
+        };
+      }
+    }
+
+    if (tutorialPause) {
+      if (!tutorialPause.active) {
+        tutorialPause.delayTimer -= dt;
+        if (tutorialPause.delayTimer <= 0) {
+          tutorialPause.active = true;
+          tutorialPause.spawn.alerted = true;
+          sfx.playScoutAlert();
+        }
+      }
+      if (tutorialPause.active) {
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+        updateHUD();
+        return;
+      }
+    }
+
     // Ambient smoke & ember particles rising from damaged castle
     const hpRatio = castle.hp / castle.maxHp;
     if (hpRatio <= 0.5 && Math.random() < (hpRatio <= 0.25 ? 0.42 : 0.16)) {
@@ -1076,23 +1271,9 @@
       });
     }
 
-    // Tighter passive gold income (paused during end-of-wave troop return)
+    // Passive gold income scaled to 1g-per-troop economy (paused during end-of-wave troop return)
     if (waveState !== 'returning') {
-      gold += (2.2 + wave * 0.25 + mods.passiveGoldBonus) * dt;
-    }
-
-    // Process Barracks Training Queue
-    if (waveState !== 'returning' && trainingQueue.length > 0) {
-      const activeOrder = trainingQueue[0];
-      activeOrder.timer -= dt;
-      if (activeOrder.timer <= 0) {
-        spawnTrainedUnit(activeOrder);
-        if (activeOrder.remaining <= 0) {
-          trainingQueue.shift();
-        } else {
-          activeOrder.timer = activeOrder.trainTime;
-        }
-      }
+      gold += (0.22 + wave * 0.025) * mods.passiveGoldMult * dt;
     }
 
     // Pending wave spawns & Early Warning alerts
@@ -1116,27 +1297,20 @@
     }
     if (waveState === 'clearing' && enemyCount === 0 && pendingSpawns.length === 0) {
       music.playWaveEnd();
-      // Refund any unbuilt orders still in the barracks queue
-      let queueRefund = 0;
-      for (const order of trainingQueue) {
-        queueRefund += order.remaining * order.costPerUnit;
-      }
-      if (queueRefund > 0) {
-        gold += queueRefund;
-        trainingQueue = [];
-      }
 
       if (wave >= MAX_WAVES) {
         triggerVictory();
         return;
       }
 
-      const clearBonus = 15 + wave * 3;
+      const clearBonus = Math.round(1.5 + wave * 0.3);
       gold += clearBonus;
       // Gentle castle HP regeneration between rounds
       if (castle.hp < castle.maxHp) {
         const healed = Math.min(WAVE_REGEN_HP, castle.maxHp - castle.hp);
         castle.hp += healed;
+        const healedPct = Math.max(1, Math.round((healed / castle.maxHp) * 100));
+        addFloatingText(centerX, centerY - CASTLE_RADIUS - 4, `+${healedPct}% HP`, '#4ade80', 12);
         for (let p = 0; p < 10; p++) {
           const a = Math.random() * Math.PI * 2;
           particles.push({
@@ -1151,7 +1325,7 @@
           });
         }
       }
-      addFloatingText(centerX, centerY - CASTLE_RADIUS - 22, `Wave ${wave} Cleared!`, '#4ade80', 15);
+      addFloatingText(centerX, centerY - CASTLE_RADIUS - 22, `Wave ${wave} Cleared! +${clearBonus}g`, '#4ade80', 15);
 
       // Excess surviving troops march back to castle for a small refund
       waveState = 'returning';
@@ -1174,11 +1348,15 @@
 
         if (dist <= CASTLE_RADIUS + u.radius + 8 || returnTimer > 3.2) {
           const spec = UNIT_TYPES[u.type];
-          const refund = Math.max(1, Math.round(spec.cost * mods.refundRate));
+          const refund = spec.cost * mods.refundRate;
+          const prevWhole = Math.floor(gold);
           gold += refund;
+          const gainedWhole = Math.floor(gold) - prevWhole;
           waveRefundTotal += refund;
           waveSurvivorsReturned++;
-          addFloatingText(u.x, u.y - 10, `+${refund}g`, '#fde047', 11);
+          if (gainedWhole > 0) {
+            addFloatingText(u.x, u.y - 10, `+${gainedWhole}g`, '#fde047', 11);
+          }
           for (let p = 0; p < 5; p++) {
             const a = Math.random() * Math.PI * 2;
             particles.push({
@@ -1544,6 +1722,13 @@
     screenShake = Math.min(10, screenShake + 4.5);
     sfx.playCastleHit();
 
+    if (time - lastCastleDmgTextTime >= 0.25) {
+      lastCastleDmgTextTime = time;
+      const pctLoss = Math.max(1, Math.round((amount / castle.maxHp) * 100));
+      const rx = (Math.random() - 0.5) * 38;
+      addFloatingText(centerX + rx, centerY - CASTLE_RADIUS - 12, `-${pctLoss}%`, '#f87171', 12.5);
+    }
+
     if (castle.hp <= 0 && state === 'playing') {
       triggerGameOver();
     }
@@ -1612,11 +1797,13 @@
     victoryCard.classList.add('hidden');
     gameoverCard.classList.remove('hidden');
     overlay.classList.remove('hidden');
+    updateHUD();
   }
 
   function triggerVictory() {
     state = 'victory';
-    victoryHp.textContent = `${Math.ceil(castle.hp)} / ${castle.maxHp}`;
+    const hpPct = Math.ceil((castle.hp / castle.maxHp) * 100);
+    victoryHp.textContent = `${hpPct}%`;
     victoryKills.textContent = String(kills);
     victoryDeployed.textContent = String(deployedTotal);
     startCard.classList.add('hidden');
@@ -1625,6 +1812,7 @@
     gameoverCard.classList.add('hidden');
     victoryCard.classList.remove('hidden');
     overlay.classList.remove('hidden');
+    updateHUD();
   }
 
   // =========================================================================
@@ -1641,7 +1829,6 @@
 
     drawBattlefield();
     drawDeployPulses();
-    drawTrainingIndicators();
     drawAimIndicator();
     drawScenery();
     drawCastle();
@@ -1651,6 +1838,7 @@
     drawSpawnWarnings();
     drawFloatingTexts();
     drawWaveBanner();
+    drawTutorialPauseCallout();
 
     ctx.restore();
   }
@@ -1736,29 +1924,6 @@
     ctx.fill();
   }
 
-  // Subtle active training arc on the castle wall (no queue display)
-  function drawTrainingIndicators() {
-    if (trainingQueue.length === 0) return;
-    const order = trainingQueue[0];
-    const spec = UNIT_TYPES[order.type];
-    const r = CASTLE_RADIUS + 9;
-    const progress = Math.max(0, Math.min(1, 1 - order.timer / order.trainTime));
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, r, order.angle - 0.3, order.angle + 0.3);
-    ctx.stroke();
-
-    ctx.strokeStyle = spec.playerColor;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, r, order.angle - 0.3, order.angle - 0.3 + 0.6 * progress);
-    ctx.stroke();
-    ctx.restore();
-  }
-
   function drawScenery() {
     for (const s of scenery) {
       if (s.kind === 'rock') {
@@ -1805,19 +1970,23 @@
     if (Math.hypot(mouse.x - centerX, mouse.y - centerY) <= CASTLE_RADIUS + 8) return;
     const angle = Math.atan2(mouse.y - centerY, mouse.x - centerX);
     const spec = UNIT_TYPES[selectedUnit];
+    const canAfford = gold >= spec.cost;
+    const indicatorColor = canAfford ? spec.playerColor : '#f87171';
 
     ctx.save();
-    ctx.strokeStyle = spec.playerColor;
-    ctx.globalAlpha = 0.52;
+    ctx.strokeStyle = indicatorColor;
+    ctx.globalAlpha = canAfford ? 0.52 : 0.42;
     ctx.lineWidth = 3;
+    if (!canAfford) ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.arc(centerX, centerY, CASTLE_RADIUS + 18, angle - 0.26, angle + 0.26);
     ctx.stroke();
+    ctx.setLineDash([]);
 
     const tipX = centerX + Math.cos(angle) * (CASTLE_RADIUS + 30);
     const tipY = centerY + Math.sin(angle) * (CASTLE_RADIUS + 30);
-    ctx.fillStyle = spec.playerColor;
-    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = indicatorColor;
+    ctx.globalAlpha = canAfford ? 0.88 : 0.55;
     ctx.translate(tipX, tipY);
     ctx.rotate(angle);
     ctx.beginPath();
@@ -2089,10 +2258,11 @@
       ctx.translate(slot.ox, slot.oy);
 
       if (isSelected) {
-        ctx.shadowColor = spec.playerColor;
-        ctx.shadowBlur = 12;
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
-        ctx.strokeStyle = '#38bdf8';
+        const outOfGoldFlash = !canAfford && castle.goldFlash > 0.05;
+        ctx.shadowColor = outOfGoldFlash ? '#ef4444' : spec.playerColor;
+        ctx.shadowBlur = outOfGoldFlash ? 16 : 12;
+        ctx.fillStyle = outOfGoldFlash ? 'rgba(239, 68, 68, 0.35)' : 'rgba(56, 189, 248, 0.28)';
+        ctx.strokeStyle = outOfGoldFlash ? '#f87171' : '#38bdf8';
         ctx.lineWidth = 2.8;
       } else {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
@@ -2105,6 +2275,16 @@
       ctx.fill();
       ctx.stroke();
       ctx.shadowBlur = 0;
+
+      // Pulsing golden ring around the required counter slot during Wave 1 tutorial pause
+      if (tutorialPause && tutorialPause.active && tutorialPause.requiredType === slot.type) {
+        const pulse = 0.65 + 0.35 * Math.sin(time * 7);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, slot.r + 3.5 + (1 - pulse) * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Render the actual unit shape centered cleanly inside the keep selector slot
       ctx.save();
@@ -2139,8 +2319,47 @@
       ctx.restore();
     }
 
-    // Diegetic Gold Pile underneath 1, 2, 3 (no numbers — pile size shows remaining gold)
+    // Diegetic Gold Pile underneath 1, 2, 3 (1 coin = 1 gold = 1 troop)
     drawGoldPile();
+
+    // Crisp Castle Health Ring around outer parapet + percentage badge at bottom of keep
+    const ringR = CASTLE_RADIUS + 6.5;
+    const hpColor = hpRatio > 0.6 ? '#4ade80' : hpRatio > 0.3 ? '#fbbf24' : '#f87171';
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (hpRatio > 0) {
+      ctx.strokeStyle = castle.hitFlash > 0.15 ? '#ffffff' : hpColor;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hpRatio);
+      ctx.stroke();
+    }
+
+    // Compact percentage pill at bottom rim of keep
+    const hpPct = Math.ceil(hpRatio * 100);
+    const pillW = 42;
+    const pillH = 16;
+    const pillY = CASTLE_RADIUS - 1;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.strokeStyle = hpColor;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY - pillH / 2, pillW, pillH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = hpColor;
+    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${hpPct}%`, 0, pillY + 0.5);
+    ctx.restore();
 
     ctx.restore();
   }
@@ -2440,18 +2659,25 @@
 
   function drawGoldPile() {
     ctx.save();
-    // Red warning pulse on treasury floor if player tries to spend without enough gold
+    // Strong red warning pulse on treasury floor if player tries to spend without enough gold
     if (castle.goldFlash > 0.05) {
-      ctx.fillStyle = `rgba(239, 68, 68, ${castle.goldFlash * 0.4})`;
+      ctx.fillStyle = `rgba(239, 68, 68, ${castle.goldFlash * 0.55})`;
+      ctx.strokeStyle = `rgba(248, 113, 113, ${castle.goldFlash * 0.95})`;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(0, 27, 36, 18, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
 
-    // Scale pile size smoothly up to ~420g so it still grows visibly in late rounds
-    const ratio = Math.max(0, Math.min(1, Math.pow(Math.max(0, gold) / 420, 0.72)));
-    const visibleCoins = gold >= 1 ? Math.max(1, Math.round(ratio * TOPDOWN_COINS.length)) : 0;
+    // 1 coin = 1 gold = 1 troop (up to 46 coins)
+    const visibleCoins = Math.min(TOPDOWN_COINS.length, Math.floor(Math.max(0, gold)));
     if (visibleCoins === 0) {
+      ctx.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = castle.goldFlash > 0.05 ? '#fecaca' : 'rgba(248, 113, 113, 0.78)';
+      ctx.fillText(castle.goldFlash > 0.05 ? 'NO GOLD' : '0g', 0, 27);
       ctx.restore();
       return;
     }
@@ -2821,11 +3047,15 @@
       ctx.fillStyle = '#fef2f2';
       ctx.fillText(`×${sp.count}`, 0, 12);
 
-      // Wave 1 friendly counter helper pill with actual player counter unit sprite!
-      if (wave === 1) {
+      // Waves 1-3 friendly counter helper pill with actual player counter unit sprite!
+      const isNewWaveUnit =
+        (wave === 1 && sp.type === 'cavalry') ||
+        (wave === 2 && sp.type === 'melee') ||
+        (wave === 3 && sp.type === 'ranged');
+      if (isNewWaveUnit || (tutorialPause && tutorialPause.spawn === sp)) {
         const counterType = spec.losesTo;
         const counterSpec = UNIT_TYPES[counterType];
-        const helperLabel = `Counter [${spec.counteredByKey}]`;
+        const helperLabel = `[${spec.counteredByKey}] ${spec.counteredByName}`;
         const pillY = wy > height - 96 ? -r - 18 : r + 16;
         ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
         const textW = ctx.measureText(helperLabel).width;
@@ -2873,11 +3103,110 @@
     }
   }
 
+  function drawTutorialPauseCallout() {
+    if (!tutorialPause || !tutorialPause.active || state !== 'playing') return;
+    const sp = tutorialPause.spawn;
+    const enemySpec = UNIT_TYPES[sp.type];
+    const pos = getEdgePointForAngle(sp.angle, 42, 42);
+    const pulse = 0.65 + 0.35 * Math.sin(time * 6.5);
+
+    ctx.save();
+
+    // Pulsing golden highlight ring around the incoming Wave 1 enemy warning badge
+    ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 33 + (1 - pulse) * 5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Dashed guide line from castle toward the incoming threat
+    const dirAngle = Math.atan2(pos.y - centerY, pos.x - centerX);
+    ctx.strokeStyle = `rgba(250, 204, 21, ${0.35 + pulse * 0.25})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(centerX + Math.cos(dirAngle) * (CASTLE_RADIUS + 20), centerY + Math.sin(dirAngle) * (CASTLE_RADIUS + 20));
+    ctx.lineTo(pos.x - Math.cos(dirAngle) * 38, pos.y - Math.sin(dirAngle) * 38);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Crisp, short 2-beat prompt banner above the castle
+    const bannerY = Math.max(92, centerY - CASTLE_RADIUS - 68);
+    const title = `NEW ENEMY • ${enemySpec.name.toUpperCase()}`;
+    const line2 =
+      selectedUnit === tutorialPause.requiredType
+        ? `[${enemySpec.counteredByKey}] ${enemySpec.counteredByName.toUpperCase()} — click toward them to deploy!`
+        : `[${enemySpec.counteredByKey}] ${enemySpec.counteredByName.toUpperCase()} — ${enemySpec.counteredByVerb}! (Press ${enemySpec.counteredByKey})`;
+
+    ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    const w1 = ctx.measureText(title).width;
+    ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    const w2 = ctx.measureText(line2).width;
+    const boxW = Math.min(width - 40, Math.max(w1, w2) + 34);
+    const boxH = 50;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(centerX - boxW / 2, bannerY - boxH / 2, boxW, boxH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(title, centerX, bannerY - 9);
+
+    ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(line2, centerX, bannerY + 10);
+
+    ctx.restore();
+  }
+
   // =========================================================================
   // HUD UPDATES
   // =========================================================================
   function updateHUD() {
-    // All primary stats (HP, unit selection, gold pile) now live diegetically inside the keep
+    const showVitals = state === 'playing' || state === 'perk' || state === 'paused';
+    if (hudVitals) {
+      hudVitals.classList.toggle('hidden', !showVitals);
+    }
+
+    const hpRatio = Math.max(0, Math.min(1, castle.hp / castle.maxHp));
+    const hpPct = Math.ceil(hpRatio * 100);
+    const hpColor = hpRatio > 0.6 ? '#4ade80' : hpRatio > 0.3 ? '#fbbf24' : '#f87171';
+    const wholeGold = Math.floor(Math.max(0, gold));
+
+    if (hudHpFill) {
+      hudHpFill.style.width = `${hpPct}%`;
+      hudHpFill.style.backgroundColor = hpColor;
+    }
+    if (hudHpVal) {
+      hudHpVal.textContent = `${hpPct}%`;
+      hudHpVal.style.color = hpColor;
+    }
+    if (hudGoldVal) {
+      hudGoldVal.textContent = String(wholeGold);
+    }
+    if (hudGoldPill) {
+      hudGoldPill.classList.toggle('gold-empty', wholeGold < 1);
+    }
+
+    // Keep between-round perk overlay vitals in sync
+    if (perkHpFill) {
+      perkHpFill.style.width = `${hpPct}%`;
+      perkHpFill.style.backgroundColor = hpColor;
+    }
+    if (perkHpVal) {
+      perkHpVal.textContent = `${hpPct}%`;
+      perkHpVal.style.color = hpColor;
+    }
+    if (perkGoldVal) {
+      perkGoldVal.textContent = `${wholeGold} gold`;
+    }
   }
 
   function selectUnit(type) {
@@ -2905,10 +3234,13 @@
     floatingTexts = [];
     deployPulses = [];
     pendingSpawns = [];
-    trainingQueue = [];
+    tutorialPause = null;
+    seenEnemyTypes.clear();
+    lastCastleDmgTextTime = -1;
     screenShake = 0;
     selectUnit('melee');
 
+    const keepMenuMusic = state === 'start' && music.currentEra === 1 && music.tracks[1] && !music.tracks[1].paused;
     state = 'playing';
     overlay.classList.add('hidden');
     startCard.classList.add('hidden');
@@ -2917,25 +3249,59 @@
     perkCard.classList.add('hidden');
     pauseCard.classList.add('hidden');
 
-    music.stopAll();
+    if (!keepMenuMusic) {
+      music.stopAll();
+    }
     startWave(1);
+    updateHUD();
+  }
+
+  function exitToMenu() {
+    state = 'start';
+    units = [];
+    projectiles = [];
+    particles = [];
+    floatingTexts = [];
+    deployPulses = [];
+    pendingSpawns = [];
+    tutorialPause = null;
+    seenEnemyTypes.clear();
+    activePerks = {};
+    renderPerkBar();
+    castle.hp = CASTLE_MAX_HP;
+    castle.maxHp = CASTLE_MAX_HP;
+    gold = STARTING_GOLD;
+
+    pauseCard.classList.add('hidden');
+    perkCard.classList.add('hidden');
+    gameoverCard.classList.add('hidden');
+    victoryCard.classList.add('hidden');
+    startCard.classList.remove('hidden');
+    overlay.classList.remove('hidden');
+
+    music.stopAll();
+    music.playMenu();
+    startDemoScene(0);
     updateHUD();
   }
 
   function togglePause() {
     if (state === 'playing') {
       state = 'paused';
-      music.pause();
+      music.setPauseDuck(true);
       startCard.classList.add('hidden');
       gameoverCard.classList.add('hidden');
       victoryCard.classList.add('hidden');
       perkCard.classList.add('hidden');
       pauseCard.classList.remove('hidden');
       overlay.classList.remove('hidden');
+      updateHUD();
     } else if (state === 'paused') {
       state = 'playing';
+      music.setPauseDuck(false);
       music.resume();
       overlay.classList.add('hidden');
+      updateHUD();
     }
   }
 
@@ -2981,7 +3347,7 @@
       return;
     }
 
-    queueTroopsAt(cx, cy);
+    deployTroopAt(cx, cy);
   }
 
   canvas.addEventListener('mousemove', (e) => {
@@ -3015,6 +3381,10 @@
 
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
+    if (state === 'start' && (key === '1' || key === '2' || key === '3')) {
+      handleDemoKeyPress(key);
+      return;
+    }
     if (key === '1') selectUnit('melee');
     else if (key === '2') selectUnit('ranged');
     else if (key === '3') selectUnit('cavalry');
@@ -3058,13 +3428,95 @@
     resetGame();
   });
 
+  if (btnExitMenu) {
+    btnExitMenu.addEventListener('click', () => {
+      sfx.init();
+      sfx.playSelect();
+      exitToMenu();
+    });
+  }
+
+  // Pause menu Music & SFX volume sliders
+  function syncAudioSliders() {
+    const mPct = Math.round(music.musicVolume * 100);
+    const sPct = Math.round(sfx.volume * 100);
+    if (sliderMusic) sliderMusic.value = String(mPct);
+    if (valMusic) valMusic.textContent = `${mPct}%`;
+    if (sliderSfx) sliderSfx.value = String(sPct);
+    if (valSfx) valSfx.textContent = `${sPct}%`;
+  }
+
+  if (sliderMusic) {
+    sliderMusic.addEventListener('input', () => {
+      const pct = Number(sliderMusic.value);
+      if (pct > 0 && sfx.muted) {
+        sfx.muted = false;
+        music.setMuted(false);
+        btnSound.textContent = '🔊';
+      }
+      music.setMusicVolume(pct / 100);
+      if (valMusic) valMusic.textContent = `${pct}%`;
+    });
+  }
+
+  if (sliderSfx) {
+    sliderSfx.addEventListener('input', () => {
+      const pct = Number(sliderSfx.value);
+      if (pct > 0 && sfx.muted) {
+        sfx.muted = false;
+        music.setMuted(false);
+        btnSound.textContent = '🔊';
+      }
+      sfx.init();
+      sfx.setVolume(pct / 100);
+      music.setSfxVolume(pct / 100);
+      if (valSfx) valSfx.textContent = `${pct}%`;
+    });
+    sliderSfx.addEventListener('change', () => {
+      sfx.init();
+      sfx.playSelect();
+    });
+  }
+
+  syncAudioSliders();
+
+  // Start gentle menu music (and unlock immediately on first user interaction if browser blocks autoplay)
+  music.playMenu();
+  const unlockMenuMusic = () => {
+    if (state === 'start') {
+      music.playMenu();
+    }
+    window.removeEventListener('pointerdown', unlockMenuMusic);
+    window.removeEventListener('keydown', unlockMenuMusic);
+  };
+  window.addEventListener('pointerdown', unlockMenuMusic);
+  window.addEventListener('keydown', unlockMenuMusic);
+
   // =========================================================================
-  // LIVE MINI-SANDBOX DEMO (Start Screen — runs actual unit combat rules!)
+  // LIVE INTERACTIVE MINI-SANDBOX DEMO (Start Screen — Press 1/2/3 or click!)
   // =========================================================================
   const DEMO_SCENES = [
-    { winner: 'melee', loser: 'cavalry', label: 'Cavalry is countered by Pikemen [1]' },
-    { winner: 'ranged', loser: 'melee', label: 'Pikemen are countered by Archers [2]' },
-    { winner: 'cavalry', loser: 'ranged', label: 'Archers are countered by Cavalry [3]' },
+    {
+      winner: 'melee',
+      loser: 'cavalry',
+      key: '1',
+      prompt: 'Cavalry! Send Pikemen to halt them',
+      winText: 'Pikemen halt Cavalry!',
+    },
+    {
+      winner: 'ranged',
+      loser: 'melee',
+      key: '2',
+      prompt: 'Pikemen! Send Archers to snipe them',
+      winText: 'Archers snipe Pikemen!',
+    },
+    {
+      winner: 'cavalry',
+      loser: 'ranged',
+      key: '3',
+      prompt: 'Archers! Send Cavalry to rush them',
+      winText: 'Cavalry rush Archers!',
+    },
   ];
 
   const demoSim = {
@@ -3075,7 +3527,54 @@
     countersSpawned: false,
     settleTimer: 0,
     elapsed: 0,
+    feedback: '',
+    feedbackColor: '#fef08a',
+    feedbackTimer: 0,
   };
+
+  function spawnDemoCounters() {
+    if (demoSim.countersSpawned) return;
+    demoSim.countersSpawned = true;
+    const scene = DEMO_SCENES[demoSim.stepIdx];
+    const rows = [28, 54, 80];
+    rows.forEach((ry, i) => {
+      demoSim.units.push(
+        createUnit({
+          team: 'player',
+          type: scene.winner,
+          x: 414 - (i === 1 ? 12 : 0),
+          y: ry,
+          marchAngle: Math.PI,
+        })
+      );
+    });
+  }
+
+  function handleDemoKeyPress(key) {
+    sfx.init();
+    const scene = DEMO_SCENES[demoSim.stepIdx];
+    if (key === scene.key) {
+      if (!demoSim.countersSpawned) {
+        spawnDemoCounters();
+        sfx.playUnitTrained();
+        demoSim.feedback = `NICE! ${scene.winText}`;
+        demoSim.feedbackColor = '#4ade80';
+        demoSim.feedbackTimer = 2.0;
+      }
+    } else if (demoSim.countersSpawned) {
+      const targetIdx = DEMO_SCENES.findIndex((s) => s.key === key);
+      if (targetIdx !== -1) {
+        sfx.playSelect();
+        startDemoScene(targetIdx);
+      }
+    } else {
+      sfx.playError();
+      const winnerName = UNIT_TYPES[scene.winner].name;
+      demoSim.feedback = `Try ${winnerName}!`;
+      demoSim.feedbackColor = '#fca5a5';
+      demoSim.feedbackTimer = 1.25;
+    }
+  }
 
   function startDemoScene(idx) {
     demoSim.stepIdx = ((idx % DEMO_SCENES.length) + DEMO_SCENES.length) % DEMO_SCENES.length;
@@ -3085,6 +3584,8 @@
     demoSim.countersSpawned = false;
     demoSim.settleTimer = 0;
     demoSim.elapsed = 0;
+    demoSim.feedback = '';
+    demoSim.feedbackTimer = 0;
 
     demoPills.forEach((p, i) => p.classList.toggle('active', i === demoSim.stepIdx));
 
@@ -3104,10 +3605,53 @@
     });
   }
 
+  // Render crisp unit silhouettes inside the start-screen and pause-screen counter rows
+  function renderRowSprites() {
+    document.querySelectorAll('canvas.row-sprite').forEach((c) => {
+      const rctx = c.getContext('2d');
+      if (!rctx) return;
+      const unitType = c.dataset.unit;
+      const team = c.dataset.team;
+      const spec = UNIT_TYPES[unitType];
+      if (!spec) return;
+      rctx.clearRect(0, 0, c.width, c.height);
+      rctx.save();
+      rctx.translate(c.width / 2 + (unitType === 'melee' ? -4 : 0), c.height / 2);
+      if (team === 'player') rctx.rotate(-0.35);
+      else rctx.rotate(0.2);
+      const scale = unitType === 'cavalry' ? 0.56 : unitType === 'melee' ? 0.62 : 0.82;
+      rctx.scale(scale, scale);
+      drawUnitSprite(unitType, team, spec.radius, 0, rctx);
+      rctx.restore();
+    });
+  }
+  renderRowSprites();
+
   demoPills.forEach((pill, idx) => {
     pill.style.cursor = 'pointer';
-    pill.addEventListener('click', () => startDemoScene(idx));
+    pill.addEventListener('click', () => {
+      sfx.init();
+      if (idx === demoSim.stepIdx && !demoSim.countersSpawned) {
+        spawnDemoCounters();
+        sfx.playUnitTrained();
+        const scene = DEMO_SCENES[demoSim.stepIdx];
+        demoSim.feedback = `NICE! ${scene.winText}`;
+        demoSim.feedbackColor = '#4ade80';
+        demoSim.feedbackTimer = 2.0;
+      } else {
+        sfx.playSelect();
+        startDemoScene(idx);
+      }
+    });
   });
+
+  if (demoCanvas) {
+    demoCanvas.addEventListener('click', () => {
+      sfx.init();
+      sfx.playSelect();
+      startDemoScene(demoSim.stepIdx + 1);
+    });
+  }
 
   function stepAndRenderDemo(dt) {
     if (!demoCtx || state !== 'start') return;
@@ -3116,24 +3660,13 @@
     }
 
     demoSim.elapsed += dt;
+    if (demoSim.feedbackTimer > 0) demoSim.feedbackTimer = Math.max(0, demoSim.feedbackTimer - dt);
     const simDt = dt * 1.45; // Slightly brisk preview pace
     const scene = DEMO_SCENES[demoSim.stepIdx];
 
-    // After enemies march in from the left for ~0.95s, bring the counter troops in from the RIGHT!
-    if (!demoSim.countersSpawned && demoSim.elapsed >= 0.95) {
-      demoSim.countersSpawned = true;
-      const rows = [28, 54, 80];
-      rows.forEach((ry, i) => {
-        demoSim.units.push(
-          createUnit({
-            team: 'player',
-            type: scene.winner,
-            x: 414 - (i === 1 ? 12 : 0),
-            y: ry,
-            marchAngle: Math.PI,
-          })
-        );
-      });
+    // Give the player ~1.8s to press 1/2/3 themselves, then auto-deploy counters so the demo stays lively
+    if (!demoSim.countersSpawned && demoSim.elapsed >= 1.8) {
+      spawnDemoCounters();
     }
 
     // Step units using the exact same combat rules (speed, range, cooldown, 3.2× counter mult)
@@ -3320,10 +3853,16 @@
     dc.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
     dc.textAlign = 'center';
     dc.textBaseline = 'middle';
-    dc.fillStyle = 'rgba(15, 23, 42, 0.74)';
+    dc.fillStyle = 'rgba(15, 23, 42, 0.78)';
     dc.fillRect(0, h - 22, w, 22);
-    dc.fillStyle = '#fef08a';
-    dc.fillText(scene.label, w / 2, h - 11);
+    const caption =
+      demoSim.feedbackTimer > 0
+        ? demoSim.feedback
+        : demoSim.countersSpawned
+        ? scene.winText
+        : scene.prompt;
+    dc.fillStyle = demoSim.feedbackTimer > 0 ? demoSim.feedbackColor : '#fef08a';
+    dc.fillText(caption, w / 2, h - 11);
   }
 
   // =========================================================================
