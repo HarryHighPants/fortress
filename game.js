@@ -10,6 +10,7 @@
       name: 'Pikemen',
       icon: '🛡️',
       cost: 1,
+      buildTime: 0.65,
       hp: 125,
       speed: 32,
       damage: 18,
@@ -35,6 +36,7 @@
       name: 'Archers',
       icon: '🏹',
       cost: 1,
+      buildTime: 0.75,
       hp: 78,
       speed: 28,
       damage: 15,
@@ -60,6 +62,7 @@
       name: 'Cavalry',
       icon: '🐎',
       cost: 1,
+      buildTime: 0.95,
       hp: 112,
       speed: 58,
       damage: 22,
@@ -838,6 +841,7 @@
   let enemyBountyBank = 0;
   let floatingTexts = [];
   let deployPulses = [];
+  let pendingMusters = []; // { type, angle, spreadA, x, y, timer, maxTimer, cost }
   let pendingSpawns = []; // { angle, type, count, timer, maxTimer, isBoss, alerted }
   let scenery = [];
 
@@ -1145,32 +1149,33 @@
     gold -= spec.cost;
     const angle = Math.atan2(targetY - centerY, targetX - centerX);
     const spawnRing = CASTLE_RADIUS + 18;
-    const spreadA = angle + (Math.random() - 0.5) * 0.08;
+    const spreadA = angle + (Math.random() - 0.5) * 0.14;
     const x = centerX + Math.cos(spreadA) * spawnRing;
     const y = centerY + Math.sin(spreadA) * spawnRing;
+    const buildTime = spec.buildTime || 0.7;
 
-    units.push(
-      createUnit({
-        team: 'player',
-        type: selectedUnit,
-        x,
-        y,
-        marchAngle: angle + (Math.random() - 0.5) * 0.07,
-      })
-    );
-
-    deployedTotal++;
+    // Immediate feedback: spend 1g, pop -1g, pulse the wall & start an independent muster timer
+    pendingMusters.push({
+      type: selectedUnit,
+      angle,
+      spreadA,
+      x,
+      y,
+      timer: buildTime,
+      maxTimer: buildTime,
+      cost: spec.cost,
+    });
 
     deployPulses.push({
       angle,
-      radius: CASTLE_RADIUS + 6,
-      life: 0.35,
-      maxLife: 0.35,
-      color: spec.playerColor,
+      radius: CASTLE_RADIUS + 4,
+      life: 0.25,
+      maxLife: 0.25,
+      color: '#93c5fd',
     });
 
     addFloatingText(targetX, targetY - 12, `-${spec.cost}g`, '#fbbf24', 13.5);
-    sfx.playUnitTrained();
+    sfx.playQueueOrder();
 
     if (tutorialPause && tutorialPause.active) {
       const enemySpec = UNIT_TYPES[tutorialPause.spawn.type];
@@ -1178,13 +1183,37 @@
       addFloatingText(
         centerX,
         centerY - CASTLE_RADIUS - 26,
-        `${enemySpec.counteredByName} deployed!`,
+        `${enemySpec.counteredByName} deploying!`,
         '#4ade80',
         14
       );
     }
 
     updateHUD();
+  }
+
+  function finishMuster(m) {
+    const spec = UNIT_TYPES[m.type];
+    units.push(
+      createUnit({
+        team: 'player',
+        type: m.type,
+        x: m.x,
+        y: m.y,
+        marchAngle: m.angle + (Math.random() - 0.5) * 0.07,
+      })
+    );
+    deployedTotal++;
+
+    deployPulses.push({
+      angle: m.angle,
+      radius: CASTLE_RADIUS + 6,
+      life: 0.35,
+      maxLife: 0.35,
+      color: spec.playerColor,
+    });
+
+    sfx.playUnitTrained();
   }
 
   // =========================================================================
@@ -1450,6 +1479,18 @@
       });
     }
 
+    // Independent troop build timers (no blocking queue — each clicked troop musters in parallel)
+    if (waveState !== 'returning') {
+      for (let i = pendingMusters.length - 1; i >= 0; i--) {
+        const m = pendingMusters[i];
+        m.timer -= dt;
+        if (m.timer <= 0) {
+          finishMuster(m);
+          pendingMusters.splice(i, 1);
+        }
+      }
+    }
+
     // Pending wave spawns & Early Warning alerts
     for (let i = pendingSpawns.length - 1; i >= 0; i--) {
       const sp = pendingSpawns[i];
@@ -1482,6 +1523,14 @@
     }
     if (waveState === 'clearing' && enemyCount === 0 && pendingSpawns.length === 0) {
       music.playWaveEnd();
+
+      // Refund any troops still mid-build when the wave finishes
+      if (pendingMusters.length > 0) {
+        let refund = 0;
+        for (const m of pendingMusters) refund += m.cost;
+        gold += refund;
+        pendingMusters = [];
+      }
 
       if (wave >= MAX_WAVES) {
         triggerVictory();
@@ -2263,6 +2312,7 @@
     drawAimIndicator();
     drawScenery();
     drawCastle();
+    drawPendingMusters();
     drawUnits();
     drawCoins();
     drawProjectiles();
@@ -4504,6 +4554,42 @@
     }
   }
 
+  function drawPendingMusters() {
+    for (const m of pendingMusters) {
+      const spec = UNIT_TYPES[m.type];
+      const progress = Math.max(0, Math.min(1, 1 - m.timer / m.maxTimer));
+      const r = Math.max(11, spec.radius + 3);
+
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // Subtle translucent ghost silhouette of the troop being mustered
+      ctx.save();
+      ctx.globalAlpha = 0.28 + progress * 0.48;
+      ctx.rotate(m.angle);
+      const popScale = 0.72 + progress * 0.28;
+      ctx.scale(popScale, popScale);
+      drawUnitSprite(m.type, 'player', spec.radius, 0);
+      ctx.restore();
+
+      // Crisp radial build progress ring around the mustering troop
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function drawUnits() {
     for (const u of units) {
       ctx.save();
@@ -5098,6 +5184,7 @@
     enemyBountyBank = 0;
     floatingTexts = [];
     deployPulses = [];
+    pendingMusters = [];
     pendingSpawns = [];
     buildSites = [];
     hoveredBuildSiteIdx = -1;
@@ -5135,6 +5222,7 @@
     enemyBountyBank = 0;
     floatingTexts = [];
     deployPulses = [];
+    pendingMusters = [];
     pendingSpawns = [];
     buildSites = [];
     hoveredBuildSiteIdx = -1;
