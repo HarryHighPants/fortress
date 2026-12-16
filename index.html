@@ -25,7 +25,7 @@
           </div>
           <div class="stat-pill gold-pill" id="hud-gold-pill" title="Bank Balance">
             <span class="stat-icon">🪙</span>
-            <span id="hud-gold-val" class="stat-value gold-text">5</span>
+            <span id="hud-gold-val" class="stat-value gold-text">8</span>
           </div>
         </div>
         <div id="perk-bar" class="hud-group perk-bar" aria-label="Active Perks"></div>
@@ -168,12 +168,19 @@
         </div>
         <div id="perk-tip" class="perk-tip hidden"></div>
         <div id="age-upgrade-row" class="age-upgrade-row">
-          <div class="age-current-info">
-            <span id="age-badge" class="age-badge">AGE I</span>
-            <span id="age-name" class="age-name">Timber Palisade</span>
-          </div>
           <button id="btn-age-up" type="button" class="age-up-btn">
-            ⬆️ Advance to Age II (6g)
+            <div class="age-up-copy">
+              <div class="age-current-info">
+                <span id="age-badge" class="age-badge">AGE I</span>
+                <span id="age-name" class="age-name">Stick Palisade</span>
+                <span class="age-arrow">→</span>
+                <span class="age-up-main">Age II: Timber Fort</span>
+              </div>
+              <span class="age-up-sub">100% Repair • +55% Keep HP • +30% Unit HP/DMG • +16% Speed • -28% Spawn Time</span>
+            </div>
+            <div class="age-up-cost-col">
+              <span class="age-up-cost">🪙 10g</span>
+            </div>
           </button>
         </div>
         <div id="perk-choices" class="perk-grid"></div>

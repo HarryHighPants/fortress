@@ -10,14 +10,14 @@
       name: 'Pikemen',
       icon: '🛡️',
       cost: 1,
-      buildTime: 0.65,
+      buildTime: 1.0,
       hp: 125,
       speed: 32,
       damage: 18,
       range: 24,
       attackCooldown: 0.95,
       radius: 9,
-      bounty: 0.5,
+      bounty: 0.45,
       beats: 'cavalry',
       losesTo: 'ranged',
       critCallout: 'HALTED!',
@@ -36,14 +36,14 @@
       name: 'Archers',
       icon: '🏹',
       cost: 1,
-      buildTime: 0.75,
+      buildTime: 1.1,
       hp: 78,
       speed: 28,
       damage: 13,
       range: 145,
       attackCooldown: 1.12,
       radius: 8,
-      bounty: 0.5,
+      bounty: 0.45,
       beats: 'melee',
       losesTo: 'cavalry',
       critCallout: 'SNIPED!',
@@ -62,14 +62,14 @@
       name: 'Cavalry',
       icon: '🐎',
       cost: 1,
-      buildTime: 0.9,
+      buildTime: 1.25,
       hp: 112,
       speed: 58,
       damage: 22,
       range: 24,
       attackCooldown: 0.88,
       radius: 14.5,
-      bounty: 0.6,
+      bounty: 0.55,
       beats: 'ranged',
       losesTo: 'melee',
       critCallout: 'TRAMPLED!',
@@ -86,14 +86,14 @@
   };
 
   const UNIT_KEYS = ['melee', 'ranged', 'cavalry'];
-  const BASE_COUNTER_MULT = 4.0;   // Huge bonus when attacking your favored matchup
-  const DISADVANTAGE_MULT = 0.35;  // 65% damage reduction when hitting a counter
+  const BASE_COUNTER_MULT = 2.8;   // Strong bonus when attacking your favored matchup
+  const DISADVANTAGE_MULT = 0.52;  // 48% damage reduction when hitting a counter
   const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
   const MAX_WAVES = 10;
-  const STARTING_GOLD = 8;
+  const STARTING_GOLD = 6;
   const PERK_REROLL_COST = 3;
   const CASTLE_RADIUS = 72;
-  const CASTLE_MAX_HP = 320;
+  const CASTLE_MAX_HP = 340;
 
   const AGES = [
     {
@@ -112,25 +112,25 @@
       age: 2,
       roman: 'II',
       name: 'Timber Fort',
-      cost: 10,
-      castleHpMult: 1.55,
+      cost: 25,
+      castleHpMult: 1.5,
       unitHpMult: 1.3,
       unitDmgMult: 1.3,
-      unitSpeedMult: 1.16,
-      unitAtkSpdBonus: 0.16,
-      unitBuildTimeMult: 0.86,
+      unitSpeedMult: 1.15,
+      unitAtkSpdBonus: 0.15,
+      unitBuildTimeMult: 0.72,
     },
     {
       age: 3,
       roman: 'III',
       name: 'Stone Fortress',
-      cost: 28,
-      castleHpMult: 1.75,
+      cost: 80,
+      castleHpMult: 1.7,
       unitHpMult: 1.5,
       unitDmgMult: 1.5,
-      unitSpeedMult: 1.22,
-      unitAtkSpdBonus: 0.22,
-      unitBuildTimeMult: 0.8,
+      unitSpeedMult: 1.2,
+      unitAtkSpdBonus: 0.2,
+      unitBuildTimeMult: 0.68,
     },
   ];
 
@@ -813,6 +813,7 @@
   const perkTipEl = document.getElementById('perk-tip');
   const ageBadgeEl = document.getElementById('age-badge');
   const ageNameEl = document.getElementById('age-name');
+  const ageCostPillEl = document.getElementById('age-cost-pill');
   const btnAgeUp = document.getElementById('btn-age-up');
   const perkChoicesEl = document.getElementById('perk-choices');
   const perkRerollBtn = document.getElementById('btn-perk-reroll');
@@ -848,7 +849,7 @@
   const MAX_WORLD_W = 1360;
   const MAX_WORLD_H = 880;
   let combatRingRadius = 270;
-  const WAVE_REGEN_HP = 20;
+  const WAVE_REGEN_HP = 25;
   let perkUnlockTimer = null;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
@@ -1005,8 +1006,8 @@
     };
     sfx.playWaveHorn();
 
-    const squadCount = Math.min(2 + Math.floor(wave * 0.8), 9);
-    const enemyCountScale = 1 + Math.max(0, wave - 4) * (0.3 / (MAX_WAVES - 4));
+    const squadCount = Math.min(2 + Math.floor(wave * 0.95), 11);
+    const enemyCountScale = 1 + Math.max(0, wave - 4) * (0.65 / (MAX_WAVES - 4));
     const bossCount = getBossCountForWave(wave);
     const baseAngle = Math.random() * Math.PI * 2;
 
@@ -1028,8 +1029,8 @@
 
       const baseSize = type === 'cavalry' ? 2.2 : 2.6;
       const count = wave === 1 ? 3 : Math.round((baseSize + wave * 0.72 + Math.random() * 1.4) * enemyCountScale);
-      // Generous early warning lead time + staggered flanks for tactical planning
-      const stagger = Math.max(2.2, 4.4 - wave * 0.22);
+      // Generous early warning lead time + tighter multi-flank tempo on later waves
+      const stagger = Math.max(1.5, 4.3 - wave * 0.3);
       const delay = EARLY_WARNING_LEAD + i * stagger;
       const isBoss = i >= squadCount - bossCount;
 
@@ -1046,8 +1047,9 @@
   }
 
   function getBossCountForWave(waveNum) {
-    if (waveNum === MAX_WAVES) return 3;
-    if (waveNum === MAX_WAVES - 1) return 2;
+    if (waveNum === MAX_WAVES) return 5;
+    if (waveNum >= 8) return 3;
+    if (waveNum >= 6) return 2;
     if (waveNum >= 4) return 1;
     return 0;
   }
@@ -1068,9 +1070,6 @@
 
   function spawnEnemySquad(spawn) {
     const spec = UNIT_TYPES[spawn.type];
-    const lateWave = Math.max(0, wave - 5);
-    const hpScale = 1 + (wave - 1) * 0.12 + lateWave * 0.14;
-    const dmgScale = 1 + (wave - 1) * 0.08 + lateWave * 0.09;
     const anchor = getEdgePointForAngle(spawn.angle, 32, 32);
     // Tangent vector along the edge so squad fans out neatly inside the screen
     const tx = -Math.sin(spawn.angle);
@@ -1090,8 +1089,8 @@
           type: spawn.type,
           x,
           y,
-          hp: spec.hp * hpScale,
-          damage: spec.damage * dmgScale,
+          hp: spec.hp,
+          damage: spec.damage,
           marchAngle: Math.atan2(centerY - y, centerX - x),
           isBoss: false,
         })
@@ -1107,8 +1106,8 @@
           type: spawn.type,
           x,
           y,
-          hp: spec.hp * hpScale * 2.8,
-          damage: spec.damage * dmgScale * 1.5,
+          hp: spec.hp * 3.5,
+          damage: spec.damage * 1.8,
           marchAngle: Math.atan2(centerY - y, centerX - x),
           isBoss: true,
         })
@@ -1307,10 +1306,10 @@
     if (spec.beats === defenderType) {
       return BASE_COUNTER_MULT + (attackerTeam === 'player' ? mods.counterBonus : 0);
     }
-    // Archers struggle heavily against armored Cavalry horses
-    if (attackerType === 'ranged' && defenderType === 'cavalry') return 0.2;
+    // Archers struggle against armored Cavalry horses
+    if (attackerType === 'ranged' && defenderType === 'cavalry') return 0.38;
     if (spec.losesTo === defenderType) return DISADVANTAGE_MULT;
-    return 0.85;
+    return 1.0;
   }
 
   function applyDamage(attacker, target) {
@@ -2180,12 +2179,23 @@
   function updateAgeUI() {
     const cur = AGES[castleAge - 1] || AGES[0];
     const next = AGES[castleAge] || null;
+    const wholeGold = Math.floor(gold);
+    const canAfford = next ? wholeGold >= next.cost : false;
+
     if (ageBadgeEl) ageBadgeEl.textContent = `AGE ${cur.roman}`;
     if (ageNameEl) ageNameEl.textContent = cur.name;
+
     if (!btnAgeUp) return;
 
     if (!next) {
-      btnAgeUp.textContent = `👑 Max Age (${cur.name})`;
+      btnAgeUp.innerHTML =
+        `<div class="age-up-copy">` +
+          `<div class="age-current-info">` +
+            `<span class="age-badge">AGE ${cur.roman}</span>` +
+            `<span class="age-up-main">👑 ${cur.name}</span>` +
+          `</div>` +
+        `</div>` +
+        `<div class="age-up-cost-col"><span class="age-up-cost">MAX</span></div>`;
       btnAgeUp.disabled = true;
       btnAgeUp.classList.add('is-maxed');
       return;
@@ -2196,8 +2206,22 @@
     const uStat = Math.round((next.unitDmgMult - 1) * 100);
     const uSpd = Math.round((next.unitSpeedMult - 1) * 100);
     const uBuild = Math.round((1 - (next.unitBuildTimeMult || 1)) * 100);
-    btnAgeUp.textContent = `⬆️ Age ${next.roman}: ${next.name} (${next.cost}g) • 100% Repair, +${cHp}% Keep HP, +${uStat}% Unit HP/DMG, +${uSpd}% Speed, -${uBuild}% Spawn Time`;
-    btnAgeUp.disabled = Math.floor(gold) < next.cost;
+    const subStatus = canAfford ? 'Click to Age Up' : `Have ${wholeGold}g`;
+    btnAgeUp.innerHTML =
+      `<div class="age-up-copy">` +
+        `<div class="age-current-info">` +
+          `<span class="age-badge">AGE ${cur.roman}</span>` +
+          `<span class="age-name">${cur.name}</span>` +
+          `<span class="age-arrow">→</span>` +
+          `<span class="age-up-main">⬆️ Age ${next.roman}: ${next.name}</span>` +
+        `</div>` +
+        `<span class="age-up-sub">100% Repair • +${cHp}% Keep HP • +${uStat}% Unit HP/DMG • +${uSpd}% Speed • -${uBuild}% Spawn Time</span>` +
+      `</div>` +
+      `<div class="age-up-cost-col">` +
+        `<span class="age-up-cost">🪙 ${next.cost}g</span>` +
+        `<span class="age-up-cost-sub">${subStatus}</span>` +
+      `</div>`;
+    btnAgeUp.disabled = !canAfford;
   }
 
   function upgradeCastleAge() {
@@ -6392,10 +6416,13 @@
   updateHUD();
   requestAnimationFrame(loop);
 
-  // Localhost-only auto-reload so browser refreshes automatically after edits
+  // Localhost-only auto-reload (opt-in via ?sandbox=1 or ?reload=1; off by default while playtesting)
+  const _reloadParams = new URLSearchParams(window.location.search);
   if (
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
-    new URLSearchParams(window.location.search).get('hidebar') !== '1'
+    _reloadParams.get('hidebar') !== '1' &&
+    _reloadParams.get('noreload') !== '1' &&
+    (_reloadParams.get('sandbox') === '1' || _reloadParams.get('reload') === '1')
   ) {
     const watchFiles = ['game.js', 'style.css', 'index.html'];
     const stamps = {};
