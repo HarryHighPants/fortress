@@ -17,7 +17,7 @@
       range: 24,
       attackCooldown: 0.95,
       radius: 9,
-      bounty: 0.6,
+      bounty: 0.5,
       beats: 'cavalry',
       losesTo: 'ranged',
       critCallout: 'HALTED!',
@@ -43,7 +43,7 @@
       range: 145,
       attackCooldown: 1.12,
       radius: 8,
-      bounty: 0.6,
+      bounty: 0.5,
       beats: 'melee',
       losesTo: 'cavalry',
       critCallout: 'SNIPED!',
@@ -69,7 +69,7 @@
       range: 24,
       attackCooldown: 0.88,
       radius: 14.5,
-      bounty: 0.7,
+      bounty: 0.6,
       beats: 'ranged',
       losesTo: 'melee',
       critCallout: 'TRAMPLED!',
@@ -86,14 +86,14 @@
   };
 
   const UNIT_KEYS = ['melee', 'ranged', 'cavalry'];
-  const BASE_COUNTER_MULT = 3.2;   // Huge bonus when attacking your favored matchup
+  const BASE_COUNTER_MULT = 4.0;   // Huge bonus when attacking your favored matchup
   const DISADVANTAGE_MULT = 0.35;  // 65% damage reduction when hitting a counter
   const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
   const MAX_WAVES = 10;
-  const STARTING_GOLD = 6;
-  const PERK_REROLL_COST = 10;
+  const STARTING_GOLD = 8;
+  const PERK_REROLL_COST = 3;
   const CASTLE_RADIUS = 72;
-  const CASTLE_MAX_HP = 500;
+  const CASTLE_MAX_HP = 320;
 
   const AGES = [
     {
@@ -112,25 +112,25 @@
       age: 2,
       roman: 'II',
       name: 'Timber Fort',
-      cost: 20,
-      castleHpMult: 1.35,
-      unitHpMult: 1.25,
-      unitDmgMult: 1.25,
-      unitSpeedMult: 1.15,
-      unitAtkSpdBonus: 0.15,
-      unitBuildTimeMult: 0.88,
+      cost: 10,
+      castleHpMult: 1.55,
+      unitHpMult: 1.3,
+      unitDmgMult: 1.3,
+      unitSpeedMult: 1.16,
+      unitAtkSpdBonus: 0.16,
+      unitBuildTimeMult: 0.86,
     },
     {
       age: 3,
       roman: 'III',
       name: 'Stone Fortress',
-      cost: 55,
-      castleHpMult: 1.5,
-      unitHpMult: 1.45,
-      unitDmgMult: 1.45,
-      unitSpeedMult: 1.2,
-      unitAtkSpdBonus: 0.2,
-      unitBuildTimeMult: 0.82,
+      cost: 28,
+      castleHpMult: 1.75,
+      unitHpMult: 1.5,
+      unitDmgMult: 1.5,
+      unitSpeedMult: 1.22,
+      unitAtkSpdBonus: 0.22,
+      unitBuildTimeMult: 0.8,
     },
   ];
 
@@ -848,7 +848,7 @@
   const MAX_WORLD_W = 1360;
   const MAX_WORLD_H = 880;
   let combatRingRadius = 270;
-  const WAVE_REGEN_HP = 40;
+  const WAVE_REGEN_HP = 20;
   let perkUnlockTimer = null;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
@@ -884,7 +884,7 @@
       attackCooldownMult: 1,
       buildTimeMult: 1,
       bountyMult: 1,
-      refundRate: 0.15,
+      refundRate: 0,
     };
   }
 
@@ -1069,8 +1069,8 @@
   function spawnEnemySquad(spawn) {
     const spec = UNIT_TYPES[spawn.type];
     const lateWave = Math.max(0, wave - 5);
-    const hpScale = 1 + (wave - 1) * 0.1 + lateWave * 0.15;
-    const dmgScale = 1 + (wave - 1) * 0.06 + lateWave * 0.1;
+    const hpScale = 1 + (wave - 1) * 0.12 + lateWave * 0.14;
+    const dmgScale = 1 + (wave - 1) * 0.08 + lateWave * 0.09;
     const anchor = getEdgePointForAngle(spawn.angle, 32, 32);
     // Tangent vector along the edge so squad fans out neatly inside the screen
     const tx = -Math.sin(spawn.angle);
@@ -1107,8 +1107,8 @@
           type: spawn.type,
           x,
           y,
-          hp: spec.hp * hpScale * 2.5,
-          damage: spec.damage * dmgScale * 1.4,
+          hp: spec.hp * hpScale * 2.8,
+          damage: spec.damage * dmgScale * 1.5,
           marchAngle: Math.atan2(centerY - y, centerX - x),
           isBoss: true,
         })
@@ -1310,7 +1310,7 @@
     // Archers struggle heavily against armored Cavalry horses
     if (attackerType === 'ranged' && defenderType === 'cavalry') return 0.2;
     if (spec.losesTo === defenderType) return DISADVANTAGE_MULT;
-    return 1.0;
+    return 0.85;
   }
 
   function applyDamage(attacker, target) {
@@ -1919,13 +1919,13 @@
                 vy: (dy / dist) * 240,
                 team: 'enemy',
                 attackerType: 'ranged',
-                damage: u.damage * 0.7,
+                damage: u.damage * 0.9,
                 life: 0.7,
                 hitsCastle: true,
               });
               sfx.playArrow();
             } else {
-              damageCastle(u.damage * 0.75, u.x, u.y);
+              damageCastle(u.damage * 1.0, u.x, u.y);
             }
           }
         } else {
