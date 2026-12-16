@@ -11,7 +11,7 @@
       icon: '🛡️',
       cost: 1,
       buildTime: 1.1,
-      hp: 125,
+      hp: 140,
       speed: 32,
       damage: 18,
       range: 24,
@@ -37,11 +37,11 @@
       icon: '🏹',
       cost: 1,
       buildTime: 1.1,
-      hp: 78,
+      hp: 82,
       speed: 28,
       damage: 15,
       range: 145,
-      attackCooldown: 1.2,
+      attackCooldown: 1.08,
       radius: 8,
       bounty: 0.5,
       beats: 'melee',
@@ -65,9 +65,9 @@
       buildTime: 1.1,
       hp: 112,
       speed: 58,
-      damage: 22,
+      damage: 19,
       range: 24,
-      attackCooldown: 0.88,
+      attackCooldown: 0.92,
       radius: 14.5,
       bounty: 0.5,
       beats: 'ranged',
@@ -1765,18 +1765,27 @@
       if (u.retargetTimer > 0) u.retargetTimer = Math.max(0, u.retargetTimer - dt);
       u.age += dt;
 
-      // Check if an incoming squad is heading down this unit's spawned lane (wide cone, no age cap)
+      // Check if an incoming warning OR a live enemy is already in this unit's spawned lane (any distance)
       const hasIncomingInLane =
         u.team === 'player' &&
         pendingSpawns.some((sp) => {
           if (sp.timer > EARLY_WARNING_LEAD + 1.0) return false;
           const diff = Math.abs(Math.atan2(Math.sin(sp.angle - u.marchAngle), Math.cos(sp.angle - u.marchAngle)));
-          return diff < 0.95;
+          return diff < 0.65;
         });
 
-      // Stay committed to spawned lane while enemies are incoming there (or for the first 4.0s)
-      const isLanePhase = u.team === 'player' && (hasIncomingInLane || u.age < 4.0);
-      const aggroRange = u.team === 'player' ? (isLanePhase ? 420 : Infinity) : 175;
+      const hasLiveEnemyInLane =
+        u.team === 'player' &&
+        units.some((o) => {
+          if (o.hp <= 0 || o.team !== 'enemy') return false;
+          const ea = Math.atan2(o.y - centerY, o.x - centerX);
+          const diff = Math.abs(Math.atan2(Math.sin(ea - u.marchAngle), Math.cos(ea - u.marchAngle)));
+          return diff < 0.55;
+        });
+
+      // NEVER leave the spawned lane while enemies are incoming or marching down it (or for the first 4.0s)
+      const isLanePhase = u.team === 'player' && (hasIncomingInLane || hasLiveEnemyInLane || u.age < 4.0);
+      const aggroRange = u.team === 'player' ? Infinity : 175;
 
       let currentTarget = u.targetId ? unitById.get(u.targetId) : null;
       if (currentTarget && (currentTarget.hp <= 0 || currentTarget.team === u.team)) {
@@ -1806,15 +1815,16 @@
         const angleDiff = Math.abs(
           Math.atan2(Math.sin(enemySectorAngle - u.marchAngle), Math.cos(enemySectorAngle - u.marchAngle))
         );
+        const counterBonus = UNIT_TYPES[u.type].beats === other.type ? 110 : 0;
         // For the first 1.2s after spawning, march firmly outward unless an enemy is right in front
         if (u.age < 1.2 && d > 85) return Infinity;
         if (isLanePhase) {
-          // Stay committed to our spawned lane (especially when enemies are incoming!) unless an enemy is right on top of us
-          if (angleDiff > 0.78 && d > 75) return Infinity;
-          return d + angleDiff * 160 - castlePriority * 0.5;
+          // Stay strictly locked to what is coming/spawning in front of us (never wander to another flank)
+          if (angleDiff > 0.55 && d > 55) return Infinity;
+          return d + angleDiff * 420 - counterBonus - castlePriority * 0.4;
         }
-        // Roaming phase (lane is clear): global detection, strongly prioritizing enemies around the castle
-        return d + angleDiff * 20 - castlePriority;
+        // Roaming phase (lane is clear): global detection, prioritizing enemies around the castle & favorable counters
+        return d + angleDiff * 20 - counterBonus * 0.6 - castlePriority;
       };
 
       // Acquire immediately if no target; only swap away from a live target once every 1.0s max
@@ -2217,13 +2227,13 @@
 
     if (!next) {
       btnAgeUp.innerHTML =
-        `<div class="age-up-copy">` +
+        `<div class="age-up-top">` +
           `<div class="age-current-info">` +
             `<span class="age-badge">AGE ${cur.roman}</span>` +
             `<span class="age-up-main">👑 ${cur.name}</span>` +
           `</div>` +
-        `</div>` +
-        `<div class="age-up-cost-col"><span class="age-up-cost">MAX</span></div>`;
+          `<span class="age-up-cost">MAX</span>` +
+        `</div>`;
       btnAgeUp.disabled = true;
       btnAgeUp.classList.add('is-maxed');
       return;
@@ -2234,21 +2244,18 @@
     const uStat = Math.round((next.unitDmgMult - 1) * 100);
     const uSpd = Math.round((next.unitSpeedMult - 1) * 100);
     const uBuild = Math.round((1 - (next.unitBuildTimeMult || 1)) * 100);
-    const subStatus = canAfford ? 'Click to Age Up' : `Have ${wholeGold}g`;
+    const costLabel = canAfford ? `🪙 ${next.cost}g` : `🪙 ${wholeGold}/${next.cost}g`;
     btnAgeUp.innerHTML =
-      `<div class="age-up-copy">` +
+      `<div class="age-up-top">` +
         `<div class="age-current-info">` +
           `<span class="age-badge">AGE ${cur.roman}</span>` +
           `<span class="age-name">${cur.name}</span>` +
           `<span class="age-arrow">→</span>` +
           `<span class="age-up-main">⬆️ Age ${next.roman}: ${next.name}</span>` +
         `</div>` +
-        `<span class="age-up-sub">100% Repair • +${cHp}% Keep HP • +${uStat}% Unit HP/DMG • +${uSpd}% Speed • -${uBuild}% Spawn Time</span>` +
+        `<span class="age-up-cost">${costLabel}</span>` +
       `</div>` +
-      `<div class="age-up-cost-col">` +
-        `<span class="age-up-cost">🪙 ${next.cost}g</span>` +
-        `<span class="age-up-cost-sub">${subStatus}</span>` +
-      `</div>`;
+      `<span class="age-up-sub">100% Repair • +${cHp}% Keep HP • +${uStat}% Unit HP/DMG • +${uSpd}% Speed • -${uBuild}% Spawn Time</span>`;
     btnAgeUp.disabled = !canAfford;
   }
 
@@ -6221,12 +6228,53 @@
   // =========================================================================
   let lastTime = performance.now();
 
+  const _initParams = new URLSearchParams(window.location.search);
+  const _isLocalDev =
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    _initParams.has('speed');
+  let gameSpeed = Math.max(0.5, Math.min(5, parseFloat(_initParams.get('speed')) || 1));
+
+  if (_isLocalDev && _initParams.get('hidebar') !== '1') {
+    const hudRight = document.querySelector('.hud-right');
+    if (hudRight) {
+      const speedSteps = [1, 1.5, 2, 3];
+      const speedBtn = document.createElement('button');
+      speedBtn.type = 'button';
+      speedBtn.className = 'icon-btn';
+      speedBtn.title = 'Cycle Game Speed (F)';
+      speedBtn.style.cssText = 'width:auto;padding:0 10px;font-size:12px;font-weight:800;letter-spacing:0.02em;';
+      const renderSpeedBtn = () => {
+        speedBtn.textContent = `⏩ ${gameSpeed}×`;
+        speedBtn.style.color = gameSpeed > 1 ? '#fde047' : '';
+        speedBtn.style.borderColor = gameSpeed > 1 ? 'rgba(251, 191, 36, 0.7)' : '';
+      };
+      const cycleSpeed = () => {
+        const idx = speedSteps.indexOf(gameSpeed);
+        gameSpeed = speedSteps[(idx + 1) % speedSteps.length];
+        renderSpeedBtn();
+      };
+      speedBtn.addEventListener('click', cycleSpeed);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'f' || e.key === 'F') cycleSpeed();
+      });
+      renderSpeedBtn();
+      hudRight.insertBefore(speedBtn, hudRight.firstChild);
+    }
+  }
+
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
     if (state === 'playing') {
-      update(dt);
+      const totalDt = dt * gameSpeed;
+      const steps = Math.max(1, Math.ceil(gameSpeed));
+      const subDt = totalDt / steps;
+      for (let s = 0; s < steps; s++) {
+        if (state !== 'playing') break;
+        update(subDt);
+      }
     } else {
       time += dt;
       if (state === 'perk') {

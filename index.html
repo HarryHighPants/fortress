@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fortress — Castle Defense</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -169,18 +169,16 @@
         <div id="perk-tip" class="perk-tip hidden"></div>
         <div id="age-upgrade-row" class="age-upgrade-row">
           <button id="btn-age-up" type="button" class="age-up-btn">
-            <div class="age-up-copy">
+            <div class="age-up-top">
               <div class="age-current-info">
                 <span id="age-badge" class="age-badge">AGE I</span>
                 <span id="age-name" class="age-name">Stick Palisade</span>
                 <span class="age-arrow">→</span>
-                <span class="age-up-main">Age II: Timber Fort</span>
+                <span class="age-up-main">⬆️ Age II: Timber Fort</span>
               </div>
-              <span class="age-up-sub">100% Repair • +55% Keep HP • +30% Unit HP/DMG • +16% Speed • -28% Spawn Time</span>
+              <span class="age-up-cost">🪙 20g</span>
             </div>
-            <div class="age-up-cost-col">
-              <span class="age-up-cost">🪙 10g</span>
-            </div>
+            <span class="age-up-sub">100% Repair • +40% Keep HP • +20% Unit HP/DMG • +10% Speed • -22% Spawn Time</span>
           </button>
         </div>
         <div id="perk-choices" class="perk-grid"></div>
@@ -257,6 +255,6 @@
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>
