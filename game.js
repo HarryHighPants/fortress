@@ -10,14 +10,14 @@
       name: 'Pikemen',
       icon: '🛡️',
       cost: 1,
-      buildTime: 1.0,
+      buildTime: 1.1,
       hp: 125,
       speed: 32,
       damage: 18,
       range: 24,
       attackCooldown: 0.95,
       radius: 9,
-      bounty: 0.45,
+      bounty: 0.5,
       beats: 'cavalry',
       losesTo: 'ranged',
       critCallout: 'HALTED!',
@@ -39,11 +39,11 @@
       buildTime: 1.1,
       hp: 78,
       speed: 28,
-      damage: 13,
+      damage: 15,
       range: 145,
-      attackCooldown: 1.12,
+      attackCooldown: 1.2,
       radius: 8,
-      bounty: 0.45,
+      bounty: 0.5,
       beats: 'melee',
       losesTo: 'cavalry',
       critCallout: 'SNIPED!',
@@ -62,14 +62,14 @@
       name: 'Cavalry',
       icon: '🐎',
       cost: 1,
-      buildTime: 1.25,
+      buildTime: 1.1,
       hp: 112,
       speed: 58,
       damage: 22,
       range: 24,
       attackCooldown: 0.88,
       radius: 14.5,
-      bounty: 0.55,
+      bounty: 0.5,
       beats: 'ranged',
       losesTo: 'melee',
       critCallout: 'TRAMPLED!',
@@ -86,14 +86,14 @@
   };
 
   const UNIT_KEYS = ['melee', 'ranged', 'cavalry'];
-  const BASE_COUNTER_MULT = 2.8;   // Strong bonus when attacking your favored matchup
+  const BASE_COUNTER_MULT = 3.0;   // Strong bonus when attacking your favored matchup
   const DISADVANTAGE_MULT = 0.52;  // 48% damage reduction when hitting a counter
   const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
   const MAX_WAVES = 10;
-  const STARTING_GOLD = 6;
+  const STARTING_GOLD = 8;
   const PERK_REROLL_COST = 3;
   const CASTLE_RADIUS = 72;
-  const CASTLE_MAX_HP = 340;
+  const CASTLE_MAX_HP = 600;
 
   const AGES = [
     {
@@ -112,25 +112,25 @@
       age: 2,
       roman: 'II',
       name: 'Timber Fort',
-      cost: 25,
-      castleHpMult: 1.5,
-      unitHpMult: 1.3,
-      unitDmgMult: 1.3,
-      unitSpeedMult: 1.15,
-      unitAtkSpdBonus: 0.15,
-      unitBuildTimeMult: 0.72,
+      cost: 20,
+      castleHpMult: 1.4,
+      unitHpMult: 1.2,
+      unitDmgMult: 1.2,
+      unitSpeedMult: 1.1,
+      unitAtkSpdBonus: 0.1,
+      unitBuildTimeMult: 0.78,
     },
     {
       age: 3,
       roman: 'III',
       name: 'Stone Fortress',
-      cost: 80,
-      castleHpMult: 1.7,
-      unitHpMult: 1.5,
-      unitDmgMult: 1.5,
-      unitSpeedMult: 1.2,
-      unitAtkSpdBonus: 0.2,
-      unitBuildTimeMult: 0.68,
+      cost: 60,
+      castleHpMult: 1.5,
+      unitHpMult: 1.25,
+      unitDmgMult: 1.25,
+      unitSpeedMult: 1.12,
+      unitAtkSpdBonus: 0.12,
+      unitBuildTimeMult: 0.74,
     },
   ];
 
@@ -849,7 +849,7 @@
   const MAX_WORLD_W = 1360;
   const MAX_WORLD_H = 880;
   let combatRingRadius = 270;
-  const WAVE_REGEN_HP = 25;
+  const WAVE_REGEN_PCT = 0.1;
   let perkUnlockTimer = null;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
@@ -1006,8 +1006,10 @@
     };
     sfx.playWaveHorn();
 
-    const squadCount = Math.min(2 + Math.floor(wave * 0.95), 11);
-    const enemyCountScale = 1 + Math.max(0, wave - 4) * (0.65 / (MAX_WAVES - 4));
+    const squadCount = Math.min(2 + Math.floor(wave * 0.95), 12);
+    const enemyCountScale =
+      (1 + Math.pow(Math.max(0, wave - 3) / (MAX_WAVES - 3), 1.65) * 1.55) *
+      (wave === MAX_WAVES ? 1.2 : 1);
     const bossCount = getBossCountForWave(wave);
     const baseAngle = Math.random() * Math.PI * 2;
 
@@ -1027,10 +1029,10 @@
         type = UNIT_KEYS[Math.floor(Math.random() * UNIT_KEYS.length)];
       }
 
-      const baseSize = type === 'cavalry' ? 2.2 : 2.6;
-      const count = wave === 1 ? 3 : Math.round((baseSize + wave * 0.72 + Math.random() * 1.4) * enemyCountScale);
+      const baseSize = type === 'melee' ? 2.4 : 2.0;
+      const count = wave === 1 ? 3 : Math.round((baseSize + wave * 0.62 + Math.random() * 1.1) * enemyCountScale);
       // Generous early warning lead time + tighter multi-flank tempo on later waves
-      const stagger = Math.max(1.5, 4.3 - wave * 0.3);
+      const stagger = Math.max(0.95, 4.4 - wave * 0.35);
       const delay = EARLY_WARNING_LEAD + i * stagger;
       const isBoss = i >= squadCount - bossCount;
 
@@ -1047,9 +1049,10 @@
   }
 
   function getBossCountForWave(waveNum) {
-    if (waveNum === MAX_WAVES) return 5;
-    if (waveNum >= 8) return 3;
-    if (waveNum >= 6) return 2;
+    if (waveNum === MAX_WAVES) return 8;
+    if (waveNum === MAX_WAVES - 1) return 5;
+    if (waveNum >= 7) return 3;
+    if (waveNum >= 5) return 2;
     if (waveNum >= 4) return 1;
     return 0;
   }
@@ -1157,7 +1160,7 @@
       facing: marchAngle,
       marchAngle,
       age: 0,
-      guardDist: CASTLE_RADIUS + 115 + (Math.random() - 0.5) * 28,
+      guardDist: CASTLE_RADIUS + 26 + (Math.random() - 0.5) * 12,
       targetId: null,
       retargetTimer: 0,
       inAttackStance: false,
@@ -1306,8 +1309,6 @@
     if (spec.beats === defenderType) {
       return BASE_COUNTER_MULT + (attackerTeam === 'player' ? mods.counterBonus : 0);
     }
-    // Archers struggle against armored Cavalry horses
-    if (attackerType === 'ranged' && defenderType === 'cavalry') return 0.38;
     if (spec.losesTo === defenderType) return DISADVANTAGE_MULT;
     return 1.0;
   }
@@ -1650,9 +1651,9 @@
         return;
       }
 
-      // Gentle castle HP regeneration between rounds
+      // Castle HP regeneration between rounds (+10% max HP)
       if (castle.hp < castle.maxHp) {
-        const healed = Math.min(WAVE_REGEN_HP, castle.maxHp - castle.hp);
+        const healed = Math.min(Math.round(castle.maxHp * WAVE_REGEN_PCT), castle.maxHp - castle.hp);
         castle.hp += healed;
         const healedPct = Math.max(1, Math.round((healed / castle.maxHp) * 100));
         addFloatingText(centerX, centerY - CASTLE_RADIUS - 4, `+${healedPct}% HP`, '#4ade80', 12);
@@ -1764,9 +1765,18 @@
       if (u.retargetTimer > 0) u.retargetTimer = Math.max(0, u.retargetTimer - dt);
       u.age += dt;
 
-      // Player troops commit to their spawned direction for the first 5s before looking globally
-      const isLanePhase = u.team === 'player' && u.age < 5.0;
-      const aggroRange = u.team === 'player' ? (isLanePhase ? 290 : Infinity) : 175;
+      // Check if an incoming squad is heading down this unit's spawned lane (wide cone, no age cap)
+      const hasIncomingInLane =
+        u.team === 'player' &&
+        pendingSpawns.some((sp) => {
+          if (sp.timer > EARLY_WARNING_LEAD + 1.0) return false;
+          const diff = Math.abs(Math.atan2(Math.sin(sp.angle - u.marchAngle), Math.cos(sp.angle - u.marchAngle)));
+          return diff < 0.95;
+        });
+
+      // Stay committed to spawned lane while enemies are incoming there (or for the first 4.0s)
+      const isLanePhase = u.team === 'player' && (hasIncomingInLane || u.age < 4.0);
+      const aggroRange = u.team === 'player' ? (isLanePhase ? 420 : Infinity) : 175;
 
       let currentTarget = u.targetId ? unitById.get(u.targetId) : null;
       if (currentTarget && (currentTarget.hp <= 0 || currentTarget.team === u.team)) {
@@ -1783,10 +1793,15 @@
         }
       }
 
-      // Score candidate targets; during first 5s, restrict player troops to their spawned lane
+      // Score candidate targets; prioritize enemies close to/threatening the castle
       const scoreTarget = (other) => {
         const d = Math.hypot(other.x - u.x, other.y - u.y);
         if (u.team !== 'player') return d;
+        const enemyDistToCastle = Math.hypot(other.x - centerX, other.y - centerY);
+        const castleDangerZone = CASTLE_RADIUS + 185;
+        const castlePriority = enemyDistToCastle < castleDangerZone
+          ? ((castleDangerZone - enemyDistToCastle) / castleDangerZone) * 260
+          : 0;
         const enemySectorAngle = Math.atan2(other.y - centerY, other.x - centerX);
         const angleDiff = Math.abs(
           Math.atan2(Math.sin(enemySectorAngle - u.marchAngle), Math.cos(enemySectorAngle - u.marchAngle))
@@ -1794,12 +1809,12 @@
         // For the first 1.2s after spawning, march firmly outward unless an enemy is right in front
         if (u.age < 1.2 && d > 85) return Infinity;
         if (isLanePhase) {
-          // Stay committed to spawned direction unless an enemy is practically touching us
-          if (angleDiff > 0.78 && d > 65) return Infinity;
-          return d + angleDiff * 160;
+          // Stay committed to our spawned lane (especially when enemies are incoming!) unless an enemy is right on top of us
+          if (angleDiff > 0.78 && d > 75) return Infinity;
+          return d + angleDiff * 160 - castlePriority * 0.5;
         }
-        // After 5s: look globally across the whole battlefield (slight preference for own lane)
-        return d + angleDiff * 35;
+        // Roaming phase (lane is clear): global detection, strongly prioritizing enemies around the castle
+        return d + angleDiff * 20 - castlePriority;
       };
 
       // Acquire immediately if no target; only swap away from a live target once every 1.0s max
@@ -1811,7 +1826,11 @@
           const other = units[j];
           if (other.hp <= 0 || other.team === u.team) continue;
           const d = Math.hypot(other.x - u.x, other.y - u.y);
-          if (d > aggroRange) continue;
+          const enemyAtCastle =
+            u.team === 'player' &&
+            !isLanePhase &&
+            Math.hypot(other.x - centerX, other.y - centerY) <= CASTLE_RADIUS + 120;
+          if (d > aggroRange && !enemyAtCastle) continue;
 
           const score = scoreTarget(other);
           if (score < bestScore) {
@@ -1860,22 +1879,22 @@
             }
           }
         } else {
-          // Steer smoothly around the central castle if it lies between this unit and its target
+          // Head directly toward the target/castle, only skimming tightly around the keep wall when close
           const directAngle = Math.atan2(dy, dx);
           let moveAngle = directAngle;
           const toCastleX = centerX - u.x;
           const toCastleY = centerY - u.y;
+          const myCastleDist = Math.hypot(toCastleX, toCastleY);
           const dirX = dx / dist;
           const dirY = dy / dist;
           const proj = toCastleX * dirX + toCastleY * dirY;
-          if (proj > 0 && proj < dist) {
+          if (proj > 0 && proj < dist && myCastleDist < CASTLE_RADIUS + u.radius + 34) {
             const closestX = u.x + dirX * proj;
             const closestY = u.y + dirY * proj;
             const perpDist = Math.hypot(closestX - centerX, closestY - centerY);
-            const avoidRadius = CASTLE_RADIUS + u.radius + 14;
-            const blendZone = 26;
+            const avoidRadius = CASTLE_RADIUS + u.radius + 5;
+            const blendZone = 14;
             if (perpDist < avoidRadius + blendZone) {
-              // Smoothly blend toward the castle tangent instead of snapping 90 deg at a hard boundary
               const blend = Math.max(0, Math.min(1, (avoidRadius + blendZone - perpDist) / blendZone));
               const myAngle = Math.atan2(u.y - centerY, u.x - centerX);
               const targetAngle = Math.atan2(currentTarget.y - centerY, currentTarget.x - centerX);
@@ -1890,8 +1909,12 @@
             }
           }
 
-          desiredVx = Math.cos(moveAngle) * u.speed;
-          desiredVy = Math.sin(moveAngle) * u.speed;
+          const defendingCastle =
+            u.team === 'player' &&
+            Math.hypot(currentTarget.x - centerX, currentTarget.y - centerY) <= CASTLE_RADIUS + 120;
+          const moveSpeed = u.speed * (defendingCastle ? 1.28 : 1.0);
+          desiredVx = Math.cos(moveAngle) * moveSpeed;
+          desiredVy = Math.sin(moveAngle) * moveSpeed;
           desiredFacing = moveAngle;
         }
       } else if (u.team === 'enemy') {
@@ -1918,7 +1941,7 @@
                 vy: (dy / dist) * 240,
                 team: 'enemy',
                 attackerType: 'ranged',
-                damage: u.damage * 0.9,
+                damage: u.damage,
                 life: 0.7,
                 hitsCastle: true,
               });
@@ -1937,27 +1960,32 @@
           desiredVy = (dy / dist) * u.speed * approachMult;
         }
       } else {
-        // Player unit with no enemy in sight: walk to guard area near castle, then settle completely still
+        // Player unit with no enemy in sight:
+        // - If enemies are incoming in our lane (or we just spawned), hold an intercept point facing outward
+        // - Otherwise, walk right back to hug the castle perimeter
         u.inAttackStance = false;
-        const guardX = centerX + Math.cos(u.marchAngle) * u.guardDist;
-        const guardY = centerY + Math.sin(u.marchAngle) * u.guardDist;
+        const holdingLane = hasIncomingInLane || u.age < 4.0;
+        const rallyAngle = holdingLane ? u.marchAngle : Math.atan2(u.y - centerY, u.x - centerX);
+        const targetDist = holdingLane ? CASTLE_RADIUS + 82 : u.guardDist;
+        const guardX = centerX + Math.cos(rallyAngle) * targetDist;
+        const guardY = centerY + Math.sin(rallyAngle) * targetDist;
         const gdx = guardX - u.x;
         const gdy = guardY - u.y;
         const gdist = Math.hypot(gdx, gdy);
 
-        if (gdist <= 20) {
+        if (gdist <= 12) {
           u.isGuarding = true;
-        } else if (gdist > 52) {
+        } else if (gdist > 28) {
           u.isGuarding = false;
         }
 
         if (!u.isGuarding) {
-          desiredVx = (gdx / (gdist || 1)) * u.speed * 0.85;
-          desiredVy = (gdy / (gdist || 1)) * u.speed * 0.85;
+          desiredVx = (gdx / (gdist || 1)) * u.speed * 1.15;
+          desiredVy = (gdy / (gdist || 1)) * u.speed * 1.15;
           desiredFacing = Math.atan2(gdy, gdx);
         } else {
           // Rock-solid guard stance facing outward — zero jitter
-          desiredFacing = u.marchAngle;
+          desiredFacing = rallyAngle;
         }
       }
 
