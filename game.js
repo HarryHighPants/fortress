@@ -10,14 +10,14 @@
       name: 'Pikemen',
       icon: '🛡️',
       cost: 1,
-      buildTime: 1.3,
+      buildTime: 0.65,
       hp: 125,
       speed: 32,
       damage: 18,
       range: 24,
       attackCooldown: 0.95,
       radius: 9,
-      bounty: 0.4,
+      bounty: 0.6,
       beats: 'cavalry',
       losesTo: 'ranged',
       critCallout: 'HALTED!',
@@ -36,14 +36,14 @@
       name: 'Archers',
       icon: '🏹',
       cost: 1,
-      buildTime: 1.5,
+      buildTime: 0.75,
       hp: 78,
       speed: 28,
-      damage: 15,
+      damage: 13,
       range: 145,
       attackCooldown: 1.12,
       radius: 8,
-      bounty: 0.4,
+      bounty: 0.6,
       beats: 'melee',
       losesTo: 'cavalry',
       critCallout: 'SNIPED!',
@@ -62,14 +62,14 @@
       name: 'Cavalry',
       icon: '🐎',
       cost: 1,
-      buildTime: 1.9,
+      buildTime: 0.9,
       hp: 112,
       speed: 58,
       damage: 22,
       range: 24,
       attackCooldown: 0.88,
       radius: 14.5,
-      bounty: 0.5,
+      bounty: 0.7,
       beats: 'ranged',
       losesTo: 'melee',
       critCallout: 'TRAMPLED!',
@@ -106,28 +106,31 @@
       unitDmgMult: 1,
       unitSpeedMult: 1,
       unitAtkSpdBonus: 0,
+      unitBuildTimeMult: 1,
     },
     {
       age: 2,
       roman: 'II',
       name: 'Timber Fort',
       cost: 20,
-      castleHpMult: 1.25,
-      unitHpMult: 1.15,
-      unitDmgMult: 1.15,
-      unitSpeedMult: 1.1,
-      unitAtkSpdBonus: 0.1,
+      castleHpMult: 1.35,
+      unitHpMult: 1.25,
+      unitDmgMult: 1.25,
+      unitSpeedMult: 1.15,
+      unitAtkSpdBonus: 0.15,
+      unitBuildTimeMult: 0.88,
     },
     {
       age: 3,
       roman: 'III',
       name: 'Stone Fortress',
-      cost: 30,
-      castleHpMult: 1.3,
-      unitHpMult: 1.2,
-      unitDmgMult: 1.2,
-      unitSpeedMult: 1.12,
-      unitAtkSpdBonus: 0.12,
+      cost: 55,
+      castleHpMult: 1.5,
+      unitHpMult: 1.45,
+      unitDmgMult: 1.45,
+      unitSpeedMult: 1.2,
+      unitAtkSpdBonus: 0.2,
+      unitBuildTimeMult: 0.82,
     },
   ];
 
@@ -881,7 +884,7 @@
       attackCooldownMult: 1,
       buildTimeMult: 1,
       bountyMult: 1,
-      refundRate: 0.25,
+      refundRate: 0.15,
     };
   }
 
@@ -1002,8 +1005,8 @@
     };
     sfx.playWaveHorn();
 
-    const squadCount = Math.min(3 + Math.floor(wave * 0.8), 10);
-    const enemyCountScale = 1 + Math.max(0, wave - 4) * (0.2 / (MAX_WAVES - 4));
+    const squadCount = Math.min(2 + Math.floor(wave * 0.8), 9);
+    const enemyCountScale = 1 + Math.max(0, wave - 4) * (0.3 / (MAX_WAVES - 4));
     const bossCount = getBossCountForWave(wave);
     const baseAngle = Math.random() * Math.PI * 2;
 
@@ -1023,8 +1026,8 @@
         type = UNIT_KEYS[Math.floor(Math.random() * UNIT_KEYS.length)];
       }
 
-      const baseSize = type === 'cavalry' ? 3 : 4;
-      const count = Math.round((baseSize + wave * 0.8 + Math.random() * 2) * enemyCountScale);
+      const baseSize = type === 'cavalry' ? 2.2 : 2.6;
+      const count = wave === 1 ? 3 : Math.round((baseSize + wave * 0.72 + Math.random() * 1.4) * enemyCountScale);
       // Generous early warning lead time + staggered flanks for tactical planning
       const stagger = Math.max(2.2, 4.4 - wave * 0.22);
       const delay = EARLY_WARNING_LEAD + i * stagger;
@@ -1065,8 +1068,9 @@
 
   function spawnEnemySquad(spawn) {
     const spec = UNIT_TYPES[spawn.type];
-    const hpScale = 1 + (wave - 1) * 0.1;
-    const dmgScale = 1 + (wave - 1) * 0.06;
+    const lateWave = Math.max(0, wave - 5);
+    const hpScale = 1 + (wave - 1) * 0.1 + lateWave * 0.15;
+    const dmgScale = 1 + (wave - 1) * 0.06 + lateWave * 0.1;
     const anchor = getEdgePointForAngle(spawn.angle, 32, 32);
     // Tangent vector along the edge so squad fans out neatly inside the screen
     const tx = -Math.sin(spawn.angle);
@@ -1303,6 +1307,8 @@
     if (spec.beats === defenderType) {
       return BASE_COUNTER_MULT + (attackerTeam === 'player' ? mods.counterBonus : 0);
     }
+    // Archers struggle heavily against armored Cavalry horses
+    if (attackerType === 'ranged' && defenderType === 'cavalry') return 0.2;
     if (spec.losesTo === defenderType) return DISADVANTAGE_MULT;
     return 1.0;
   }
@@ -1645,8 +1651,6 @@
         return;
       }
 
-      const clearBonus = Math.round(1.5 + wave * 0.3);
-      gold += clearBonus;
       // Gentle castle HP regeneration between rounds
       if (castle.hp < castle.maxHp) {
         const healed = Math.min(WAVE_REGEN_HP, castle.maxHp - castle.hp);
@@ -1667,7 +1671,7 @@
           });
         }
       }
-      addFloatingText(centerX, centerY - CASTLE_RADIUS - 22, `Wave ${wave} Cleared! +${clearBonus}g`, '#4ade80', 15);
+      addFloatingText(centerX, centerY - CASTLE_RADIUS - 22, `Wave ${wave} Cleared!`, '#4ade80', 15);
 
       // Excess surviving troops march back to castle for a small refund
       waveState = 'returning';
@@ -2191,7 +2195,8 @@
     const cHp = Math.round((next.castleHpMult - 1) * 100);
     const uStat = Math.round((next.unitDmgMult - 1) * 100);
     const uSpd = Math.round((next.unitSpeedMult - 1) * 100);
-    btnAgeUp.textContent = `⬆️ Age ${next.roman}: ${next.name} (${next.cost}g) • 100% Repair, +${cHp}% Keep HP, +${uStat}% Unit HP/DMG, +${uSpd}% Speed`;
+    const uBuild = Math.round((1 - (next.unitBuildTimeMult || 1)) * 100);
+    btnAgeUp.textContent = `⬆️ Age ${next.roman}: ${next.name} (${next.cost}g) • 100% Repair, +${cHp}% Keep HP, +${uStat}% Unit HP/DMG, +${uSpd}% Speed, -${uBuild}% Spawn Time`;
     btnAgeUp.disabled = Math.floor(gold) < next.cost;
   }
 
@@ -2210,6 +2215,7 @@
     mods.ageDmgMult *= next.unitDmgMult;
     mods.speedMult *= next.unitSpeedMult;
     mods.attackCooldownMult *= 1 - next.unitAtkSpdBonus;
+    if (next.unitBuildTimeMult) mods.buildTimeMult *= next.unitBuildTimeMult;
 
     sfx.init();
     sfx.playBuildLand();
