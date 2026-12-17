@@ -2,24 +2,32 @@
   'use strict';
 
   // =========================================================================
-  // CONFIGURATION & CONSTANTS
+  // CONFIGURATION & CONSTANTS (loaded from shared balance.js)
   // =========================================================================
+  const BALANCE =
+    (typeof window !== 'undefined' && window.FORTRESS_BALANCE) ||
+    {
+      units: {
+        melee: { cost: 1, buildTime: 1.1, hp: 140, speed: 32, damage: 18, range: 24, attackCooldown: 0.95, radius: 9, bounty: 0.5, beats: 'cavalry', losesTo: 'ranged' },
+        ranged: { cost: 1, buildTime: 1.1, hp: 82, speed: 28, damage: 15, range: 145, attackCooldown: 1.08, radius: 8, bounty: 0.5, beats: 'melee', losesTo: 'cavalry' },
+        cavalry: { cost: 1, buildTime: 1.1, hp: 112, speed: 58, damage: 19, range: 24, attackCooldown: 0.92, radius: 14.5, bounty: 0.5, beats: 'ranged', losesTo: 'melee' },
+      },
+      combat: { baseCounterMult: 3.0, disadvantageMult: 0.52, arrowSpeed: 245, homingArrows: true, archerCastleRange: 95, meleeCastleRange: 8, bossHpMult: 3.5, bossDmgMult: 1.8, bossSpeedMult: 0.88, bossBountyMult: 3 },
+      economy: { startingGold: 8, perkRerollCost: 3, waveRegenPct: 0.1, castleMaxHp: 600, castleRadius: 72, earlyWarningLead: 6.5, maxWaves: 10, maxConcurrentMusters: 1 },
+      waves: { countScalePower: 1.65, countScaleMult: 1.55, finalWaveMult: 1.2, staggerBase: 4.4, staggerDecay: 0.35, staggerMin: 0.95 },
+      ages: [
+        { age: 1, roman: 'I', name: 'Stick Palisade', cost: 0, castleHpMult: 1, unitHpMult: 1, unitDmgMult: 1, unitSpeedMult: 1, unitAtkSpdBonus: 0, unitBuildTimeMult: 1 },
+        { age: 2, roman: 'II', name: 'Timber Fort', cost: 10, castleHpMult: 1.4, unitHpMult: 1.2, unitDmgMult: 1.2, unitSpeedMult: 1.1, unitAtkSpdBonus: 0.1, unitBuildTimeMult: 0.65 },
+        { age: 3, roman: 'III', name: 'Stone Fortress', cost: 60, castleHpMult: 1.5, unitHpMult: 1.25, unitDmgMult: 1.25, unitSpeedMult: 1.12, unitAtkSpdBonus: 0.12, unitBuildTimeMult: 0.55 },
+      ],
+    };
+
   const UNIT_TYPES = {
     melee: {
       id: 'melee',
       name: 'Pikemen',
       icon: '🛡️',
-      cost: 1,
-      buildTime: 1.1,
-      hp: 140,
-      speed: 32,
-      damage: 18,
-      range: 24,
-      attackCooldown: 0.95,
-      radius: 9,
-      bounty: 0.5,
-      beats: 'cavalry',
-      losesTo: 'ranged',
+      ...BALANCE.units.melee,
       critCallout: 'HALTED!',
       counteredByKey: '2',
       counteredByName: 'Archers',
@@ -35,17 +43,7 @@
       id: 'ranged',
       name: 'Archers',
       icon: '🏹',
-      cost: 1,
-      buildTime: 1.1,
-      hp: 82,
-      speed: 28,
-      damage: 15,
-      range: 145,
-      attackCooldown: 1.08,
-      radius: 8,
-      bounty: 0.5,
-      beats: 'melee',
-      losesTo: 'cavalry',
+      ...BALANCE.units.ranged,
       critCallout: 'SNIPED!',
       counteredByKey: '3',
       counteredByName: 'Cavalry',
@@ -61,17 +59,7 @@
       id: 'cavalry',
       name: 'Cavalry',
       icon: '🐎',
-      cost: 1,
-      buildTime: 1.1,
-      hp: 112,
-      speed: 58,
-      damage: 19,
-      range: 24,
-      attackCooldown: 0.92,
-      radius: 14.5,
-      bounty: 0.5,
-      beats: 'ranged',
-      losesTo: 'melee',
+      ...BALANCE.units.cavalry,
       critCallout: 'TRAMPLED!',
       counteredByKey: '1',
       counteredByName: 'Pikemen',
@@ -86,53 +74,33 @@
   };
 
   const UNIT_KEYS = ['melee', 'ranged', 'cavalry'];
-  const BASE_COUNTER_MULT = 3.0;   // Strong bonus when attacking your favored matchup
-  const DISADVANTAGE_MULT = 0.52;  // 48% damage reduction when hitting a counter
-  const EARLY_WARNING_LEAD = 6.5;  // Seconds of early warning before a squad enters
-  const MAX_WAVES = 10;
-  const STARTING_GOLD = 8;
-  const PERK_REROLL_COST = 3;
-  const CASTLE_RADIUS = 72;
-  const CASTLE_MAX_HP = 600;
+  let BASE_COUNTER_MULT = BALANCE.combat.baseCounterMult;
+  let DISADVANTAGE_MULT = BALANCE.combat.disadvantageMult;
+  let EARLY_WARNING_LEAD = BALANCE.economy.earlyWarningLead;
+  let MAX_WAVES = BALANCE.economy.maxWaves;
+  let STARTING_GOLD = BALANCE.economy.startingGold;
+  let PERK_REROLL_COST = BALANCE.economy.perkRerollCost;
+  const CASTLE_RADIUS = BALANCE.economy.castleRadius;
+  let CASTLE_MAX_HP = BALANCE.economy.castleMaxHp;
+  let WAVE_REGEN_PCT = BALANCE.economy.waveRegenPct;
+  let MAX_CONCURRENT_MUSTERS = BALANCE.economy.maxConcurrentMusters;
 
-  const AGES = [
-    {
-      age: 1,
-      roman: 'I',
-      name: 'Stick Palisade',
-      cost: 0,
-      castleHpMult: 1,
-      unitHpMult: 1,
-      unitDmgMult: 1,
-      unitSpeedMult: 1,
-      unitAtkSpdBonus: 0,
-      unitBuildTimeMult: 1,
-    },
-    {
-      age: 2,
-      roman: 'II',
-      name: 'Timber Fort',
-      cost: 20,
-      castleHpMult: 1.4,
-      unitHpMult: 1.2,
-      unitDmgMult: 1.2,
-      unitSpeedMult: 1.1,
-      unitAtkSpdBonus: 0.1,
-      unitBuildTimeMult: 0.78,
-    },
-    {
-      age: 3,
-      roman: 'III',
-      name: 'Stone Fortress',
-      cost: 60,
-      castleHpMult: 1.5,
-      unitHpMult: 1.25,
-      unitDmgMult: 1.25,
-      unitSpeedMult: 1.12,
-      unitAtkSpdBonus: 0.12,
-      unitBuildTimeMult: 0.74,
-    },
-  ];
+  const AGES = BALANCE.ages;
+
+  function syncBalanceFromConfig() {
+    for (const k of UNIT_KEYS) {
+      Object.assign(UNIT_TYPES[k], BALANCE.units[k]);
+    }
+    BASE_COUNTER_MULT = BALANCE.combat.baseCounterMult;
+    DISADVANTAGE_MULT = BALANCE.combat.disadvantageMult;
+    EARLY_WARNING_LEAD = BALANCE.economy.earlyWarningLead;
+    MAX_WAVES = BALANCE.economy.maxWaves;
+    STARTING_GOLD = BALANCE.economy.startingGold;
+    PERK_REROLL_COST = BALANCE.economy.perkRerollCost;
+    CASTLE_MAX_HP = BALANCE.economy.castleMaxHp;
+    WAVE_REGEN_PCT = BALANCE.economy.waveRegenPct;
+    MAX_CONCURRENT_MUSTERS = Math.max(1, Math.round(BALANCE.economy.maxConcurrentMusters || 1));
+  }
 
   // Diegetic unit selector slots living left-to-right (1, 2, 3) in upper keep
   const KEEP_SLOTS = [
@@ -193,108 +161,129 @@
     return { x: centerX + Math.cos(a) * dist, y: centerY + Math.sin(a) * dist };
   }
 
+  const P = BALANCE.perks || {
+    melee_power:     { dmgMult: 1.35, hpMult: 1.25 },
+    archer_power:    { dmgMult: 1.35, hpMult: 1.2, rangeMult: 1.2 },
+    cavalry_power:   { dmgMult: 1.35, hpMult: 1.25 },
+    counter_mastery: { counterBonus: 0.6 },
+    forged_armor:    { globalHpMult: 1.2 },
+    swift_muster:    { buildTimeMult: 0.8 },
+    war_drums:       { speedMult: 1.2, attackCooldownMult: 0.9 },
+    volley_drills:   { attackCooldownMult: 0.84 },
+    castle_repair:   { castleHpMult: 1.2, healPct: 0.3, towerDamage: 18, towerRange: 210, towerCooldown: 1.15, towerCooldownMult: 0.72 },
+    tax_collectors:  { bountyMult: 1.12 },
+    quartermaster:   { refundBonus: 0.2 },
+  };
+  const pct = (mult) => Math.round((mult - 1) * 100);
+  const redPct = (mult) => Math.round((1 - mult) * 100);
+
   const PERK_POOL = [
     {
       id: 'melee_power',
       icon: '🛡️',
       name: 'Sharpened Spears',
-      desc: 'Pikemen gain +25% damage and +20% max HP.',
+      desc: `Pikemen gain +${pct(P.melee_power.dmgMult)}% damage and +${pct(P.melee_power.hpMult)}% max HP.`,
       apply: (m) => {
-        m.meleeDmg *= 1.25;
-        m.meleeHpMult *= 1.2;
+        m.meleeDmg *= P.melee_power.dmgMult;
+        m.meleeHpMult *= P.melee_power.hpMult;
       },
     },
     {
       id: 'archer_power',
       icon: '🎯',
       name: 'Bodkin Arrows',
-      desc: 'Archers gain +25% damage and +20% attack range.',
+      desc: `Archers gain +${pct(P.archer_power.dmgMult)}% damage, +${pct(P.archer_power.hpMult)}% max HP, and +${pct(P.archer_power.rangeMult)}% range.`,
       apply: (m) => {
-        m.rangedDmg *= 1.25;
-        m.rangedRangeMult *= 1.2;
+        m.rangedDmg *= P.archer_power.dmgMult;
+        m.rangedHpMult *= P.archer_power.hpMult;
+        m.rangedRangeMult *= P.archer_power.rangeMult;
       },
     },
     {
       id: 'cavalry_power',
       icon: '🌾',
       name: 'Heavy Barding',
-      desc: 'Cavalry gain +25% damage and +25% max HP.',
+      desc: `Cavalry gain +${pct(P.cavalry_power.dmgMult)}% damage and +${pct(P.cavalry_power.hpMult)}% max HP.`,
       apply: (m) => {
-        m.cavalryDmg *= 1.25;
-        m.cavalryHpMult *= 1.25;
+        m.cavalryDmg *= P.cavalry_power.dmgMult;
+        m.cavalryHpMult *= P.cavalry_power.hpMult;
       },
     },
     {
       id: 'counter_mastery',
       icon: '🗺️',
       name: 'Master Tactician',
-      desc: 'Counter-matchup damage bonus increases by +20%.',
+      desc: `Counter hits deal +${Math.round((P.counter_mastery.counterBonus / BALANCE.combat.baseCounterMult) * 100)}% more damage.`,
       apply: (m) => {
-        m.counterBonus += 0.2;
+        m.counterBonus += P.counter_mastery.counterBonus;
       },
     },
     {
       id: 'forged_armor',
       icon: '⚒️',
       name: 'Forged Armor',
-      desc: 'All friendly troops gain +15% max HP.',
+      desc: `All friendly troops gain +${pct(P.forged_armor.globalHpMult)}% max HP.`,
       apply: (m) => {
-        m.globalHpMult *= 1.15;
+        m.globalHpMult *= P.forged_armor.globalHpMult;
       },
     },
     {
       id: 'swift_muster',
       icon: '⏳',
       name: 'Swift Muster',
-      desc: 'All troops muster 25% faster at the keep.',
+      desc: `All troops muster ${redPct(P.swift_muster.buildTimeMult)}% faster at the keep.`,
       apply: (m) => {
-        m.buildTimeMult *= 0.75;
+        m.buildTimeMult *= P.swift_muster.buildTimeMult;
       },
     },
     {
       id: 'war_drums',
       icon: '🥁',
       name: 'War Drums',
-      desc: 'All friendly troops march +18% faster.',
+      desc: `All friendly troops march +${pct(P.war_drums.speedMult)}% faster and attack +${redPct(P.war_drums.attackCooldownMult)}% faster.`,
       apply: (m) => {
-        m.speedMult *= 1.18;
+        m.speedMult *= P.war_drums.speedMult;
+        m.attackCooldownMult *= P.war_drums.attackCooldownMult;
       },
     },
     {
       id: 'volley_drills',
       icon: '⚔️',
       name: 'Relentless Drills',
-      desc: 'All friendly troops attack +16% faster.',
+      desc: `All friendly troops attack +${redPct(P.volley_drills.attackCooldownMult)}% faster.`,
       apply: (m) => {
-        m.attackCooldownMult *= 0.84;
+        m.attackCooldownMult *= P.volley_drills.attackCooldownMult;
       },
     },
     {
       id: 'castle_repair',
       icon: '🧱',
-      name: 'Stonework & Repair',
-      desc: 'Restore Castle to 100% HP, gain +50% max HP, and reinforce outer walls.',
-      apply: () => {
-        castle.maxHp = Math.round(castle.maxHp * 1.5);
-        castle.hp = castle.maxHp;
+      name: 'Battlement Archers',
+      desc: `Restore +${Math.round((P.castle_repair.healPct || 0.3) * 100)}% Castle HP, +${pct(P.castle_repair.castleHpMult)}% max HP, reinforce walls, and watchtowers fire arrows at nearby foes.`,
+      apply: (m) => {
+        const prevMax = castle.maxHp;
+        castle.maxHp = Math.round(castle.maxHp * P.castle_repair.castleHpMult);
+        const healAmt = (castle.maxHp - prevMax) + Math.round(castle.maxHp * (P.castle_repair.healPct || 0.3));
+        castle.hp = Math.min(castle.maxHp, castle.hp + healAmt);
+        m.towerStacks = (m.towerStacks || 0) + 1;
       },
     },
     {
       id: 'tax_collectors',
       icon: '💰',
       name: 'Royal Treasury',
-      desc: 'Enemies drop +20% more gold coins.',
+      desc: `Enemies drop +${pct(P.tax_collectors.bountyMult)}% more gold coins.`,
       apply: (m) => {
-        m.bountyMult *= 1.2;
+        m.bountyMult *= P.tax_collectors.bountyMult;
       },
     },
     {
       id: 'quartermaster',
       icon: '📦',
       name: 'Quartermaster',
-      desc: 'Returning surviving troops refund +25% more of their cost.',
+      desc: `Returning surviving troops refund +${Math.round(P.quartermaster.refundBonus * 100)}% more of their cost.`,
       apply: (m) => {
-        m.refundRate = Math.min(1.0, m.refundRate + 0.25);
+        m.refundRate = Math.min(1.0, m.refundRate + P.quartermaster.refundBonus);
       },
     },
   ];
@@ -849,7 +838,7 @@
   const MAX_WORLD_W = 1360;
   const MAX_WORLD_H = 880;
   let combatRingRadius = 270;
-  const WAVE_REGEN_PCT = 0.1;
+  // WAVE_REGEN_PCT is loaded from BALANCE.economy.waveRegenPct above
   let perkUnlockTimer = null;
 
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
@@ -875,6 +864,7 @@
       meleeDmg: 1,
       meleeHpMult: 1,
       rangedDmg: 1,
+      rangedHpMult: 1,
       rangedRangeMult: 1,
       cavalryDmg: 1,
       cavalryHpMult: 1,
@@ -886,8 +876,10 @@
       buildTimeMult: 1,
       bountyMult: 1,
       refundRate: 0,
+      towerStacks: 0,
     };
   }
+  let castleTowerTimer = 0;
 
   let mods = createDefaultMods();
   let activePerks = {}; // { perkId: count }
@@ -1008,8 +1000,8 @@
 
     const squadCount = Math.min(2 + Math.floor(wave * 0.95), 12);
     const enemyCountScale =
-      (1 + Math.pow(Math.max(0, wave - 3) / (MAX_WAVES - 3), 1.65) * 1.55) *
-      (wave === MAX_WAVES ? 1.2 : 1);
+      (1 + Math.pow(Math.max(0, wave - 3) / (MAX_WAVES - 3), BALANCE.waves.countScalePower) * BALANCE.waves.countScaleMult) *
+      (wave === MAX_WAVES ? BALANCE.waves.finalWaveMult : 1);
     const bossCount = getBossCountForWave(wave);
     const baseAngle = Math.random() * Math.PI * 2;
 
@@ -1032,7 +1024,7 @@
       const baseSize = type === 'melee' ? 2.4 : 2.0;
       const count = wave === 1 ? 3 : Math.round((baseSize + wave * 0.62 + Math.random() * 1.1) * enemyCountScale);
       // Generous early warning lead time + tighter multi-flank tempo on later waves
-      const stagger = Math.max(0.95, 4.4 - wave * 0.35);
+      const stagger = Math.max(BALANCE.waves.staggerMin, BALANCE.waves.staggerBase - wave * BALANCE.waves.staggerDecay);
       const delay = EARLY_WARNING_LEAD + i * stagger;
       const isBoss = i >= squadCount - bossCount;
 
@@ -1109,8 +1101,8 @@
           type: spawn.type,
           x,
           y,
-          hp: spec.hp * 3.5,
-          damage: spec.damage * 1.8,
+          hp: spec.hp * BALANCE.combat.bossHpMult,
+          damage: spec.damage * BALANCE.combat.bossDmgMult,
           marchAngle: Math.atan2(centerY - y, centerX - x),
           isBoss: true,
         })
@@ -1122,7 +1114,7 @@
     const spec = UNIT_TYPES[type];
     let finalHp = hp ?? spec.hp;
     let finalDamage = damage ?? spec.damage;
-    let finalSpeed = spec.speed * (isBoss ? 0.88 : 1);
+    let finalSpeed = spec.speed * (isBoss ? BALANCE.combat.bossSpeedMult : 1);
     let finalRange = spec.range;
     let finalCooldown = spec.attackCooldown;
 
@@ -1131,6 +1123,7 @@
         finalHp *= mods.meleeHpMult;
         finalDamage *= mods.meleeDmg;
       } else if (type === 'ranged') {
+        finalHp *= mods.rangedHpMult;
         finalDamage *= mods.rangedDmg;
         finalRange *= mods.rangedRangeMult;
       } else if (type === 'cavalry') {
@@ -1218,9 +1211,10 @@
 
     const inTutorialPause = !!(tutorialPause && tutorialPause.active);
 
-    if (!inTutorialPause && pendingMusters.length >= 1) {
+    // Allow 1 buffered next click while current troop(s) are mustering (still builds MAX_CONCURRENT_MUSTERS at a time)
+    if (!inTutorialPause && pendingMusters.length >= MAX_CONCURRENT_MUSTERS + 1) {
       sfx.playError();
-      addFloatingText(targetX, targetY - 12, 'Building troop...', '#94a3b8', 12);
+      addFloatingText(targetX, targetY - 12, 'Queue full...', '#94a3b8', 12);
       return;
     }
 
@@ -1306,6 +1300,7 @@
   // =========================================================================
   function getDamageMultiplier(attackerType, defenderType, attackerTeam) {
     const spec = UNIT_TYPES[attackerType];
+    if (!spec) return 1.0;
     if (spec.beats === defenderType) {
       return BASE_COUNTER_MULT + (attackerTeam === 'player' ? mods.counterBonus : 0);
     }
@@ -1369,7 +1364,7 @@
 
     if (u.team === 'enemy') {
       kills++;
-      const baseReward = spec.bounty * (u.isBoss ? 3 : 1);
+      const baseReward = spec.bounty * (u.isBoss ? BALANCE.combat.bossBountyMult : 1);
       const reward = baseReward * mods.bountyMult;
       enemyBountyBank += reward;
       const coinsToDrop = Math.floor(enemyBountyBank);
@@ -1424,7 +1419,7 @@
   }
 
   function updateCoins(dt, autoVacuum = false) {
-    const hoverRadius = 42;
+    const hoverRadius = 68;
     for (let i = coins.length - 1; i >= 0; i--) {
       const c = coins[i];
       c.age += dt;
@@ -1472,7 +1467,7 @@
     const dx = target.x - attacker.x;
     const dy = target.y - attacker.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const speed = 245;
+    const speed = BALANCE.combat.arrowSpeed;
     sfx.playArrow();
 
     projectiles.push({
@@ -1480,11 +1475,13 @@
       y: attacker.y,
       vx: (dx / dist) * speed,
       vy: (dy / dist) * speed,
+      speed,
       team: attacker.team,
       attackerType: attacker.type,
       damage: attacker.damage,
-      life: Math.min(1.1, dist / speed + 0.22),
+      life: Math.min(2.0, dist / speed + 0.6),
       targetId: target.id,
+      homing: !!BALANCE.combat.homingArrows,
     });
   }
 
@@ -1593,9 +1590,10 @@
       });
     }
 
-    // Independent troop build timers (no blocking queue — each clicked troop musters in parallel)
+    // Troop build timers: only the first MAX_CONCURRENT_MUSTERS tick down; 1 extra click can buffer cleanly in queue
     if (waveState !== 'returning') {
-      for (let i = pendingMusters.length - 1; i >= 0; i--) {
+      const activeLimit = Math.min(pendingMusters.length, MAX_CONCURRENT_MUSTERS);
+      for (let i = activeLimit - 1; i >= 0; i--) {
         const m = pendingMusters[i];
         m.timer -= dt;
         if (m.timer <= 0) {
@@ -1785,7 +1783,7 @@
 
       // NEVER leave the spawned lane while enemies are incoming or marching down it (or for the first 4.0s)
       const isLanePhase = u.team === 'player' && (hasIncomingInLane || hasLiveEnemyInLane || u.age < 4.0);
-      const aggroRange = u.team === 'player' ? Infinity : 175;
+      const aggroRange = u.team === 'player' || menuAttractActive ? Infinity : 175;
 
       let currentTarget = u.targetId ? unitById.get(u.targetId) : null;
       if (currentTarget && (currentTarget.hp <= 0 || currentTarget.team === u.team)) {
@@ -1816,11 +1814,12 @@
           Math.atan2(Math.sin(enemySectorAngle - u.marchAngle), Math.cos(enemySectorAngle - u.marchAngle))
         );
         const counterBonus = UNIT_TYPES[u.type].beats === other.type ? 110 : 0;
-        // For the first 1.2s after spawning, march firmly outward unless an enemy is right in front
-        if (u.age < 1.2 && d > 85) return Infinity;
+        const effRange = u.range + other.radius + u.radius;
+        // For the first 1.2s after spawning, march firmly outward unless an enemy is already in weapon range or right in front
+        if (u.age < 1.2 && d > Math.max(85, effRange)) return Infinity;
         if (isLanePhase) {
-          // Stay strictly locked to what is coming/spawning in front of us (never wander to another flank)
-          if (angleDiff > 0.55 && d > 55) return Infinity;
+          // Stay locked to what is coming/spawning in front of us, but ALWAYS shoot/engage enemies already in weapon range
+          if (angleDiff > 0.55 && d > Math.max(55, effRange)) return Infinity;
           return d + angleDiff * 420 - counterBonus - castlePriority * 0.4;
         }
         // Roaming phase (lane is clear): global detection, prioritizing enemies around the castle & favorable counters
@@ -1933,7 +1932,10 @@
         const dist = Math.hypot(dx, dy) || 1;
         desiredFacing = Math.atan2(dy, dx);
 
-        const castleReach = CASTLE_RADIUS + u.radius + (u.type === 'ranged' ? 95 : 8);
+        const castleReach =
+          CASTLE_RADIUS +
+          u.radius +
+          (u.type === 'ranged' ? BALANCE.combat.archerCastleRange : BALANCE.combat.meleeCastleRange);
         if (dist <= castleReach) {
           u.inAttackStance = true;
         } else if (dist > castleReach + 14) {
@@ -2053,30 +2055,114 @@
 
     units = units.filter((u) => u.hp > 0);
 
+    // Battlement Archers: watchtower spires fire defensive arrows at nearby enemies (scales with Archer & attack-speed perks!)
+    if (mods.towerStacks > 0 && !menuAttractActive) {
+      castleTowerTimer -= dt;
+      if (castleTowerTimer <= 0) {
+        const towerCfg = P.castle_repair;
+        const maxRange = CASTLE_RADIUS + (towerCfg.towerRange || 210) * mods.rangedRangeMult;
+        let closestEnemy = null;
+        let closestDist = maxRange;
+        for (let i = 0; i < units.length; i++) {
+          const en = units[i];
+          if (en.hp <= 0 || en.team !== 'enemy') continue;
+          const d = Math.hypot(en.x - centerX, en.y - centerY);
+          if (d <= closestDist) {
+            closestDist = d;
+            closestEnemy = en;
+          }
+        }
+        if (closestEnemy) {
+          const ea = Math.atan2(closestEnemy.y - centerY, closestEnemy.x - centerX);
+          const spires = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+          let bestSpire = spires[0];
+          let bestDiff = Infinity;
+          for (const sa of spires) {
+            const diff = Math.abs(Math.atan2(Math.sin(ea - sa), Math.cos(ea - sa)));
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestSpire = sa;
+            }
+          }
+          const sx = centerX + Math.cos(bestSpire) * (CASTLE_RADIUS - 1);
+          const sy = centerY + Math.sin(bestSpire) * (CASTLE_RADIUS - 1);
+          const dx = closestEnemy.x - sx;
+          const dy = closestEnemy.y - sy;
+          const dist = Math.hypot(dx, dy) || 1;
+          const spd = (BALANCE.combat.arrowSpeed || 240) * 1.15;
+          projectiles.push({
+            x: sx,
+            y: sy,
+            vx: (dx / dist) * spd,
+            vy: (dy / dist) * spd,
+            speed: spd,
+            team: 'player',
+            attackerType: 'tower',
+            damage: (towerCfg.towerDamage || 18) * mods.ageDmgMult * mods.rangedDmg,
+            life: 1.8,
+            targetId: closestEnemy.id,
+            homing: true,
+          });
+          const cdBase = towerCfg.towerCooldown || 1.15;
+          const cdMult = towerCfg.towerCooldownMult || 0.72;
+          castleTowerTimer = cdBase * Math.pow(cdMult, Math.max(0, mods.towerStacks - 1)) * mods.attackCooldownMult;
+        }
+      }
+    }
+
     // Projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.life -= dt;
-
       let hit = false;
 
-      if (p.hitsCastle) {
-        const dCastle = Math.hypot(p.x - centerX, p.y - centerY);
-        if (dCastle <= CASTLE_RADIUS + 4) {
-          damageCastle(p.damage, p.x, p.y);
-          hit = true;
+      if (p.homing && p.targetId && !p.hitsCastle) {
+        const tgt = unitById.get(p.targetId);
+        if (tgt && tgt.hp > 0) {
+          const dx = tgt.x - p.x;
+          const dy = tgt.y - p.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const spd = p.speed || BALANCE.combat.arrowSpeed;
+          p.vx = (dx / dist) * spd;
+          p.vy = (dy / dist) * spd;
+          const step = spd * dt;
+          if (dist <= tgt.radius + 6 || step >= dist) {
+            p.x = tgt.x;
+            p.y = tgt.y;
+            applyDamage({ type: p.attackerType, damage: p.damage, team: p.team }, tgt);
+            hit = true;
+          } else {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+          }
+          p.life -= dt;
+        } else {
+          // Target died mid-flight: continue straight and expire cleanly
+          p.homing = false;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
         }
       } else {
-        for (let j = 0; j < units.length; j++) {
-          const u = units[j];
-          if (u.hp <= 0 || u.team === p.team) continue;
-          const d = Math.hypot(u.x - p.x, u.y - p.y);
-          if (d <= u.radius + 5) {
-            applyDamage({ type: p.attackerType, damage: p.damage, team: p.team }, u);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+
+        if (p.hitsCastle) {
+          const dCastle = Math.hypot(p.x - centerX, p.y - centerY);
+          if (dCastle <= CASTLE_RADIUS + 4) {
+            damageCastle(p.damage, p.x, p.y);
             hit = true;
-            break;
+          }
+        } else {
+          for (let j = 0; j < units.length; j++) {
+            const u = units[j];
+            if (u.hp <= 0 || u.team === p.team) continue;
+            const d = Math.hypot(u.x - p.x, u.y - p.y);
+            if (d <= u.radius + 5) {
+              applyDamage({ type: p.attackerType, damage: p.damage, team: p.team }, u);
+              hit = true;
+              break;
+            }
           }
         }
       }
@@ -2188,6 +2274,7 @@
   }
 
   function damageCastle(amount, hitX, hitY) {
+    if (menuAttractActive) return;
     const prevStage = getCastleDamageStage(Math.max(0, castle.hp / castle.maxHp));
     castle.hp = Math.max(0, castle.hp - amount);
     const nextStage = getCastleDamageStage(Math.max(0, castle.hp / castle.maxHp));
@@ -2255,7 +2342,7 @@
         `</div>` +
         `<span class="age-up-cost">${costLabel}</span>` +
       `</div>` +
-      `<span class="age-up-sub">100% Repair • +${cHp}% Keep HP • +${uStat}% Unit HP/DMG • +${uSpd}% Speed • -${uBuild}% Spawn Time</span>`;
+      `<span class="age-up-sub">+${cHp}% Keep HP • +${uStat}% Unit HP/DMG • +${uSpd}% Speed • -${uBuild}% Spawn Time</span>`;
     btnAgeUp.disabled = !canAfford;
   }
 
@@ -2268,8 +2355,9 @@
 
     gold -= next.cost;
     castleAge = next.age;
+    const prevMax = castle.maxHp;
     castle.maxHp = Math.round(castle.maxHp * next.castleHpMult);
-    castle.hp = castle.maxHp; // Full repair on age-up!
+    castle.hp = Math.min(castle.maxHp, castle.hp + (castle.maxHp - prevMax));
     mods.globalHpMult *= next.unitHpMult;
     mods.ageDmgMult *= next.unitDmgMult;
     mods.speedMult *= next.unitSpeedMult;
@@ -2299,6 +2387,19 @@
   }
 
   function openPerkPicker() {
+    if (menuAttractActive) {
+      const nextAge = AGES[castleAge];
+      if (nextAge && Math.floor(gold) >= nextAge.cost + 4) {
+        upgradeCastleAge();
+      }
+      const choices = [...PERK_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+      if (choices[0]) {
+        activePerks[choices[0].id] = (activePerks[choices[0].id] || 0) + 1;
+        choices[0].apply(mods, castle);
+      }
+      startWave(wave + 1);
+      return;
+    }
     state = 'perk';
     perkWaveBadge.textContent = `WAVE ${wave} CLEARED`;
     perkSubtitle.textContent = `Pick 1 upgrade before Wave ${wave + 1} begins!`;
@@ -2496,6 +2597,10 @@
   }
 
   function triggerGameOver() {
+    if (menuAttractActive) {
+      menuBgState.initialized = false;
+      return;
+    }
     state = 'gameover';
     music.pause();
     finalWave.textContent = `${wave} / ${MAX_WAVES}`;
@@ -2511,6 +2616,10 @@
   }
 
   function triggerVictory() {
+    if (menuAttractActive) {
+      menuBgState.initialized = false;
+      return;
+    }
     state = 'victory';
     const hpPct = Math.ceil((castle.hp / castle.maxHp) * 100);
     victoryHp.textContent = `${hpPct}%`;
@@ -2538,22 +2647,29 @@
     }
 
     drawBattlefield();
-    drawCastlePerkLandscape();
-    drawDeployPulses();
-    drawAimIndicator();
+    if (state !== 'start') {
+      drawCastlePerkLandscape();
+      drawDeployPulses();
+      drawAimIndicator();
+    }
     drawScenery();
-    drawCastle();
-    drawPendingMusters();
+    if (state !== 'start') {
+      drawCastle();
+      drawPendingMusters();
+    }
     drawUnits();
     drawCoins();
     drawProjectiles();
     drawParticles();
-    drawSpawnWarnings();
-    drawPerkBuildAnims();
-    drawFloatingTexts();
-    drawWaveBanner();
-    drawTutorialPauseCallout();
+    if (state !== 'start') {
+      drawSpawnWarnings();
+      drawPerkBuildAnims();
+      drawFloatingTexts();
+      drawWaveBanner();
+      drawTutorialPauseCallout();
+    }
     drawCoinTutorialCallout();
+    drawAiCursor();
 
     ctx.restore();
   }
@@ -2727,39 +2843,112 @@
     const isTimberFortAge = castleAge === 2;   // Age II: Fortified Timber Fort (log walls + thatched towers)
 
     if (isMinimalStickAge) {
-      // AGE I — MINIMAL STICK PALISADE: Raw ring of rustic wooden sticks/stakes poked into the dirt
-      const campGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, CASTLE_RADIUS + 8);
-      campGrad.addColorStop(0, dmgStage >= 4 ? 'rgba(62, 46, 32, 0.78)' : 'rgba(96, 78, 52, 0.72)');
-      campGrad.addColorStop(0.76, dmgStage >= 4 ? 'rgba(48, 36, 26, 0.5)' : 'rgba(74, 62, 42, 0.45)');
-      campGrad.addColorStop(1, 'rgba(54, 77, 50, 0)');
-      ctx.fillStyle = campGrad;
+      // AGE I — WOODEN PALISADE OUTPOST: Packed-earth berm, lashed log wall, outward stakes, and 4 square plank watchtower platforms
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
       ctx.beginPath();
-      ctx.arc(0, 0, CASTLE_RADIUS + 8, 0, Math.PI * 2);
+      ctx.arc(4, 5, CASTLE_RADIUS + 4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Any Stonework outer wall stacks in Age I appear as extra concentric stick rings
+      // Earthen berm skirt
+      const bermGrad = ctx.createRadialGradient(0, 0, CASTLE_RADIUS - 12, 0, 0, CASTLE_RADIUS + 11);
+      bermGrad.addColorStop(0, dmgStage >= 4 ? 'rgba(54, 40, 28, 0.92)' : 'rgba(84, 66, 44, 0.9)');
+      bermGrad.addColorStop(0.72, dmgStage >= 4 ? 'rgba(44, 32, 22, 0.65)' : 'rgba(68, 54, 36, 0.6)');
+      bermGrad.addColorStop(1, 'rgba(54, 77, 50, 0)');
+      ctx.fillStyle = bermGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, CASTLE_RADIUS + 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Any Stonework outer wall stacks in Age I appear as extra concentric lashed-palisade rings
       for (let layer = wallUpgrades; layer >= 1; layer--) {
         const lr = CASTLE_RADIUS + layer * 13;
-        ctx.strokeStyle = 'rgba(116, 74, 34, 0.7)';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = 'rgba(116, 74, 34, 0.85)';
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(0, 0, lr, 0, Math.PI * 2);
         ctx.stroke();
-        const outerSticks = 22 + layer * 4;
+        const outerSticks = 26 + layer * 4;
         for (let t = 0; t < outerSticks; t++) {
           if (dmgStage >= 3 && (t + layer) % 5 === 0) continue;
           const ta = (t / outerSticks) * Math.PI * 2;
           const sx = Math.cos(ta) * lr;
           const sy = Math.sin(ta) * lr;
           ctx.fillStyle = '#78481c';
-          ctx.strokeStyle = '#2e1808';
-          ctx.lineWidth = 0.8;
+          ctx.strokeStyle = '#2a1507';
+          ctx.lineWidth = 0.9;
           ctx.beginPath();
-          ctx.arc(sx, sy, 2.7, 0, Math.PI * 2);
+          ctx.arc(sx, sy, 3.1, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+          ctx.fillStyle = '#c89658';
+          ctx.beginPath();
+          ctx.arc(sx - 0.5, sy - 0.5, 1.3, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
+
+      // Outward-angled sharpened defensive wooden stakes (abatis) around the base
+      const stakeCount = 16;
+      for (let i = 0; i < stakeCount; i++) {
+        if (dmgStage >= 2 && i % 4 === 1) continue;
+        if (dmgStage >= 4 && i % 2 === 0) continue;
+        const sa = (i / stakeCount) * Math.PI * 2 + Math.PI / 16;
+        const nearTower = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+          (ta) => Math.abs(Math.atan2(Math.sin(sa - ta), Math.cos(sa - ta))) < 0.2
+        );
+        if (nearTower) continue;
+        ctx.save();
+        ctx.rotate(sa);
+        ctx.fillStyle = '#5c3415';
+        ctx.strokeStyle = '#241206';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(CASTLE_RADIUS - 1, -2.1);
+        ctx.lineTo(CASTLE_RADIUS + 8.5, 0);
+        ctx.lineTo(CASTLE_RADIUS - 1, 2.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Sharpened pale wood tip
+        ctx.fillStyle = '#deb882';
+        ctx.beginPath();
+        ctx.moveTo(CASTLE_RADIUS + 4.2, -1.0);
+        ctx.lineTo(CASTLE_RADIUS + 8.5, 0);
+        ctx.lineTo(CASTLE_RADIUS + 4.2, 1.0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Packed-dirt inner courtyard + subtle timber plank duckboards
+      const campFloorR = CASTLE_RADIUS - 5;
+      const campFloorGrad = ctx.createRadialGradient(-8, -8, 6, 0, 0, campFloorR);
+      campFloorGrad.addColorStop(0, dmgStage >= 4 ? '#4a3827' : '#664f38');
+      campFloorGrad.addColorStop(1, dmgStage >= 4 ? '#2c2016' : '#3f2f20');
+      ctx.fillStyle = campFloorGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, campFloorR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle crossed wooden plank walkway inside the camp
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, campFloorR - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(122, 82, 42, 0.28)';
+      ctx.fillRect(-campFloorR, -6, campFloorR * 2, 12);
+      ctx.fillRect(-6, -campFloorR, 12, campFloorR * 2);
+      ctx.strokeStyle = 'rgba(38, 22, 10, 0.3)';
+      ctx.lineWidth = 0.8;
+      for (let p = -campFloorR + 8; p < campFloorR; p += 9) {
+        ctx.beginPath();
+        ctx.moveTo(p, -6);
+        ctx.lineTo(p, 6);
+        ctx.moveTo(-6, p);
+        ctx.lineTo(6, p);
+        ctx.stroke();
+      }
+      ctx.restore();
 
       if (dmgStage >= 1) {
         const rubbleCount = dmgStage * 6;
@@ -2771,73 +2960,155 @@
           ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
           ctx.rotate(i * 1.15);
           ctx.fillStyle = stickShades[i % stickShades.length];
-          ctx.fillRect(-3.2, -0.9, 6.4, 1.8);
+          ctx.fillRect(-3.6, -1.1, 7.2, 2.2);
           ctx.restore();
         }
       }
 
-      ctx.strokeStyle = castle.hitFlash > 0.1 ? '#fde68a' : '#7c4a21';
-      ctx.lineWidth = 3;
+      // Horizontal timber binding rail connecting the palisade logs
+      ctx.strokeStyle = castle.hitFlash > 0.1 ? '#fde68a' : '#5e3616';
+      ctx.lineWidth = 6.5;
       ctx.beginPath();
-      ctx.arc(0, 0, CASTLE_RADIUS - 2, 0, Math.PI * 2);
+      ctx.arc(0, 0, CASTLE_RADIUS - 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = castle.hitFlash > 0.1 ? '#fef08a' : '#a47038';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, CASTLE_RADIUS - 5.2, 0, Math.PI * 2);
       ctx.stroke();
 
-      const stickCount = 36;
+      // Tightly-packed vertical sharpened palisade logs
+      const stickCount = 40;
       for (let i = 0; i < stickCount; i++) {
         if (dmgStage >= 1 && i === 6) continue;
-        if (dmgStage >= 2 && (i === 18 || i === 25)) continue;
-        if (dmgStage >= 3 && (i === 2 || i === 15 || i === 30)) continue;
-        if (dmgStage >= 4 && (i === 10 || i === 22 || i === 32)) continue;
-        if (dmgStage >= 5 && (i === 13 || i === 27 || i === 0)) continue;
+        if (dmgStage >= 2 && (i === 18 || i === 27)) continue;
+        if (dmgStage >= 3 && (i === 2 || i === 15 || i === 32)) continue;
+        if (dmgStage >= 4 && (i === 10 || i === 22 || i === 36)) continue;
+        if (dmgStage >= 5 && (i === 13 || i === 29 || i === 0)) continue;
 
         const a = (i / stickCount) * Math.PI * 2;
-        const wobble = ((i * 7) % 3 - 1) * 1.1;
-        const r = CASTLE_RADIUS - 2 + wobble;
+        const nearTower = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
+          (ta) => Math.abs(Math.atan2(Math.sin(a - ta), Math.cos(a - ta))) < 0.16
+        );
+        if (nearTower) continue;
+
+        const r = CASTLE_RADIUS - 2;
         const lx = Math.cos(a) * r;
         const ly = Math.sin(a) * r;
-        const stickR = 3.2 + (i % 3) * 0.55;
+        const stickR = 4.1 + (i % 2) * 0.4;
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
         ctx.beginPath();
-        ctx.arc(lx + 1.4, ly + 1.8, stickR, 0, Math.PI * 2);
+        ctx.arc(lx + 1.3, ly + 1.6, stickR, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = castle.hitFlash > 0.1 ? '#fef08a' : i % 2 === 0 ? '#78441a' : '#653814';
-        ctx.strokeStyle = '#2e1808';
-        ctx.lineWidth = 1;
+        ctx.fillStyle = castle.hitFlash > 0.1 ? '#fef08a' : i % 2 === 0 ? '#7c481c' : '#693b16';
+        ctx.strokeStyle = '#261306';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(lx, ly, stickR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#b9854a';
+        // Cut-wood heartwood top shifted slightly toward top-left light
+        ctx.fillStyle = '#d4a366';
         ctx.beginPath();
-        ctx.arc(lx, ly, stickR * 0.45, 0, Math.PI * 2);
+        ctx.arc(lx - 0.6, ly - 0.6, stickR * 0.46, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      // 4 Square Wooden Corner Watchtower Platforms (plank decks + 4 corner posts + railings)
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2 + Math.PI / 4;
         const tx = Math.cos(a) * (CASTLE_RADIUS - 1);
         const ty = Math.sin(a) * (CASTLE_RADIUS - 1);
         const broken = i < (dmgStage >= 5 ? 4 : dmgStage >= 4 ? 3 : dmgStage >= 3 ? 2 : dmgStage >= 2 ? 1 : 0);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-        ctx.beginPath();
-        ctx.arc(tx + 1.8, ty + 2.2, broken ? 5.5 : 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = broken ? '#451a03' : '#6b3e18';
-        ctx.strokeStyle = '#2e1808';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.arc(tx, ty, broken ? 5 : 6.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        if (!broken) {
-          ctx.fillStyle = '#c49052';
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate(a + Math.PI / 4);
+
+        // Drop shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+        ctx.fillRect(-8.5 + 2, -8.5 + 2.4, 17, 17);
+
+        if (broken) {
+          ctx.fillStyle = '#3d1d09';
+          ctx.strokeStyle = '#1f0e04';
+          ctx.lineWidth = 1.3;
+          ctx.fillRect(-7, -7, 14, 14);
+          ctx.strokeRect(-7, -7, 14, 14);
+          // Splintered planks
+          ctx.fillStyle = '#6b3a16';
+          ctx.fillRect(-5.5, -4, 9, 2.6);
+          ctx.fillRect(-2, 1.5, 7.5, 2.4);
+          if (dmgStage >= 4) {
+            const flick = 0.75 + 0.25 * Math.sin(time * 16 + i * 2);
+            ctx.fillStyle = `rgba(249, 115, 22, ${0.82 * flick})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, 6.2 * flick, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(253, 224, 71, ${0.9 * flick})`;
+            ctx.beginPath();
+            ctx.arc(0, -0.8, 3.1 * flick, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Square plank deck
+          ctx.fillStyle = castle.hitFlash > 0.1 ? '#fde68a' : '#8f5a28';
+          ctx.strokeStyle = '#261306';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(-8.5, -8.5, 17, 17);
+          ctx.strokeRect(-8.5, -8.5, 17, 17);
+
+          // Plank seam lines
+          ctx.strokeStyle = 'rgba(38, 19, 6, 0.55)';
+          ctx.lineWidth = 0.9;
+          for (let py = -4.2; py <= 4.3; py += 4.25) {
+            ctx.beginPath();
+            ctx.moveTo(-8, py);
+            ctx.lineTo(8, py);
+            ctx.stroke();
+          }
+
+          // Inner railing trim
+          ctx.strokeStyle = '#c49052';
+          ctx.lineWidth = 1.1;
+          ctx.strokeRect(-6.5, -6.5, 13, 13);
+
+          // 4 stout corner log posts
+          const postCoords = [[-7.2, -7.2], [7.2, -7.2], [7.2, 7.2], [-7.2, 7.2]];
+          for (const [px, py] of postCoords) {
+            ctx.fillStyle = '#5c3415';
+            ctx.strokeStyle = '#241206';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#d4a366';
+            ctx.beginPath();
+            ctx.arc(px - 0.3, py - 0.3, 1.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Small royal-blue outpost pennant on each watchtower so faction reads clearly
+          const waveFlag = Math.sin(time * 5 + i * 1.7) * 1.4;
+          ctx.fillStyle = '#2563eb';
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 0.7;
           ctx.beginPath();
-          ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(6.5, -2.4 + waveFlag);
+          ctx.lineTo(5.2, 1.6 + waveFlag * 0.7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
       }
 
       if (castle.noSpawnFlash > 0.02) {
@@ -3023,8 +3294,29 @@
       ctx.stroke();
 
       if (isStickAge) {
-        // Age II Stick Castle: ring of lashed wooden palisade logs
-        const logCount = 34;
+        // Age II Timber Fort: Radial wooden plank rampart walkway + tightly lashed outer palisade logs + 4 N/S/E/W timber gate beams
+        ctx.save();
+        ctx.strokeStyle = 'rgba(42, 22, 8, 0.55)';
+        ctx.lineWidth = 1.05;
+        const plankCount = 48;
+        for (let i = 0; i < plankCount; i++) {
+          const pa = (i / plankCount) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(pa) * (CASTLE_RADIUS - 11), Math.sin(pa) * (CASTLE_RADIUS - 11));
+          ctx.lineTo(Math.cos(pa) * (CASTLE_RADIUS - 2), Math.sin(pa) * (CASTLE_RADIUS - 2));
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Inner & outer horizontal timber parapet rails
+        ctx.strokeStyle = 'rgba(217, 170, 96, 0.6)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, CASTLE_RADIUS - 9.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Tightly-fitted outer palisade logs with cut-wood heartwood tops
+        const logCount = 40;
         for (let i = 0; i < logCount; i++) {
           const a = (i / logCount) * Math.PI * 2;
           const nearTurret = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].some(
@@ -3037,25 +3329,37 @@
           if (dmgStage >= 4 && (i === 10 || i === 22 || i === 32)) continue;
           if (dmgStage >= 5 && (i === 13 || i === 27 || i === 0)) continue;
 
-          const lx = Math.cos(a) * (CASTLE_RADIUS - 3);
-          const ly = Math.sin(a) * (CASTLE_RADIUS - 3);
+          const lx = Math.cos(a) * (CASTLE_RADIUS - 1.5);
+          const ly = Math.sin(a) * (CASTLE_RADIUS - 1.5);
           ctx.fillStyle = castle.hitFlash > 0.1 ? '#fde68a' : parapetColors[dmgStage];
-          ctx.strokeStyle = '#2e1808';
+          ctx.strokeStyle = '#261306';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.arc(lx, ly, 4.6, 0, Math.PI * 2);
+          ctx.arc(lx, ly, 4.3, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#c49052';
+          ctx.fillStyle = '#d4a366';
           ctx.beginPath();
-          ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
+          ctx.arc(lx - 0.6, ly - 0.6, 2.0, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.strokeStyle = 'rgba(217, 170, 96, 0.55)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(0, 0, CASTLE_RADIUS - 7.5, 0, Math.PI * 2);
-        ctx.stroke();
+
+        // 4 N/S/E/W iron-banded timber gate/buttress frames
+        for (let g = 0; g < 4; g++) {
+          const ga = (g * Math.PI) / 2;
+          ctx.save();
+          ctx.rotate(ga);
+          ctx.fillStyle = '#5c3415';
+          ctx.strokeStyle = '#241206';
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(CASTLE_RADIUS - 11.5, -6, 12.5, 12);
+          ctx.strokeRect(CASTLE_RADIUS - 11.5, -6, 12.5, 12);
+          // Iron reinforcement straps
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(CASTLE_RADIUS - 10, -4.2, 9.5, 1.8);
+          ctx.fillRect(CASTLE_RADIUS - 10, 2.4, 9.5, 1.8);
+          ctx.restore();
+        }
       } else {
         // Age III Stone Fortress: Crenellated stone merlons
         const merlonCount = 24;
@@ -3192,6 +3496,64 @@
             ctx.arc(0, -1, 4.2 * flick, 0, Math.PI * 2);
             ctx.fill();
           }
+        } else if (isStickAge) {
+          // Age II Square Hipped-Roof Timber Watchtower (4-facet shingled wooden roof + corner log posts + blue crest)
+          const half = 13.5;
+          ctx.fillStyle = '#5c3415';
+          ctx.strokeStyle = '#241206';
+          ctx.lineWidth = 1.8;
+          ctx.fillRect(-half, -half, half * 2, half * 2);
+          ctx.strokeRect(-half, -half, half * 2, half * 2);
+
+          // 4-sided pitched cedar-shingle roof facets (top-left lit, bottom-right shaded)
+          const rHalf = 11.2;
+          const facets = [
+            { pts: [[-rHalf, -rHalf], [rHalf, -rHalf], [0, 0]], color: '#c4893e' }, // top (lit)
+            { pts: [[-rHalf, -rHalf], [-rHalf, rHalf], [0, 0]], color: '#a86e2b' }, // left (warm)
+            { pts: [[rHalf, -rHalf], [rHalf, rHalf], [0, 0]], color: '#7d4d1b' },   // right (shaded)
+            { pts: [[-rHalf, rHalf], [rHalf, rHalf], [0, 0]], color: '#5c3611' },   // bottom (deep shadow)
+          ];
+          for (const f of facets) {
+            ctx.fillStyle = f.color;
+            ctx.strokeStyle = '#2e1808';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(f.pts[0][0], f.pts[0][1]);
+            ctx.lineTo(f.pts[1][0], f.pts[1][1]);
+            ctx.lineTo(f.pts[2][0], f.pts[2][1]);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // Subtle wooden shingle course lines
+          ctx.strokeStyle = 'rgba(38, 19, 6, 0.35)';
+          ctx.lineWidth = 0.8;
+          ctx.strokeRect(-rHalf * 0.62, -rHalf * 0.62, rHalf * 1.24, rHalf * 1.24);
+
+          // 4 protruding corner timber posts
+          for (const [px, py] of [[-half + 1, -half + 1], [half - 1, -half + 1], [half - 1, half - 1], [-half + 1, half - 1]]) {
+            ctx.fillStyle = '#4a280e';
+            ctx.strokeStyle = '#1f0e04';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // Blue faction banner crest + brass finial at roof peak
+          ctx.fillStyle = '#2563eb';
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
+          ctx.fill();
         } else {
           ctx.fillStyle = isStickAge ? '#78350f' : dmgStage >= 2 ? '#94a3b8' : '#cbd5e1';
           ctx.strokeStyle = isStickAge ? '#2e1808' : '#1e293b';
@@ -5110,6 +5472,15 @@
     for (const u of units) {
       ctx.save();
       ctx.translate(u.x, u.y);
+      if (u.spawnAnim !== undefined && u.spawnAnim < 1) {
+        const t = Math.max(0, Math.min(1, u.spawnAnim));
+        // Smooth ease-out-back pop-in matching the game's muster scale-up feel
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const easeScale = 0.2 + 0.8 * (1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2));
+        ctx.globalAlpha = 0.2 + 0.8 * t;
+        ctx.scale(easeScale, easeScale);
+      }
 
       if (u.isBoss) {
         ctx.strokeStyle = '#fbbf24';
@@ -5500,6 +5871,7 @@
   // GAME LIFECYCLE
   // =========================================================================
   function resetGame() {
+    menuAttractActive = false;
     castle.maxHp = CASTLE_MAX_HP;
     castle.hp = CASTLE_MAX_HP;
     castle.hitFlash = 0;
@@ -5533,6 +5905,9 @@
 
     const keepMenuMusic = state === 'start' && music.currentEra === 1 && music.tracks[1] && !music.tracks[1].paused;
     state = 'playing';
+    const topHudEl = document.getElementById('top-hud');
+    if (topHudEl) topHudEl.classList.remove('hidden');
+    overlay.classList.remove('start-live-bg');
     overlay.classList.add('hidden');
     startCard.classList.add('hidden');
     gameoverCard.classList.add('hidden');
@@ -5577,11 +5952,13 @@
     gameoverCard.classList.add('hidden');
     victoryCard.classList.add('hidden');
     startCard.classList.remove('hidden');
+    overlay.classList.add('start-live-bg');
     overlay.classList.remove('hidden');
 
     music.stopAll();
     music.playMenu();
     startDemoScene(0);
+    menuBgState.initialized = false;
     updateHUD();
   }
 
@@ -6232,8 +6609,826 @@
   const _isLocalDev =
     window.location.hostname === 'localhost' ||
     window.location.hostname === '127.0.0.1' ||
-    _initParams.has('speed');
+    _initParams.has('speed') ||
+    _initParams.has('ai') ||
+    _initParams.has('tune');
   let gameSpeed = Math.max(0.5, Math.min(5, parseFloat(_initParams.get('speed')) || 1));
+
+  // =========================================================================
+  // LIVE WATCH-AI MODE (?ai=pro | ?ai=balanced | localhost 🤖 AI button / 'A' key)
+  // =========================================================================
+  const AI_PROFILES = {
+    off: null,
+    pro: {
+      label: 'Pro',
+      counterAccuracy: 1.0,
+      overbuildRatio: 0.36,
+      reactionDelay: 0.04,
+      buyAges: true,
+      perkMode: 'econ',
+      ageReserve: 2,
+      reuseTroops: true,
+      tankChip: true,
+      useRerolls: true,
+      proV2: true,
+    },
+    balanced: {
+      label: 'Bal',
+      counterAccuracy: 0.95,
+      overbuildRatio: 0.42,
+      reactionDelay: 0.2,
+      buyAges: true,
+      perkMode: 'combat',
+      ageReserve: 3,
+      reuseTroops: true,
+      tankChip: true,
+      useRerolls: true,
+    },
+  };
+
+  const _initAiParam = (_initParams.get('ai') || '').toLowerCase();
+  let aiMode =
+    _initAiParam === 'balanced' || _initAiParam === 'bal'
+      ? 'balanced'
+      : _initAiParam === '1' || _initAiParam === 'true' || _initAiParam === 'pro'
+        ? 'pro'
+        : 'off';
+
+  const aiState = {
+    cooldown: 0,
+    perkTimer: 0,
+    cursorX: 0,
+    cursorY: 0,
+    targetX: 0,
+    targetY: 0,
+    clickFlash: 0,
+    lastAction: '',
+    initialized: false,
+    lastWave: 0,
+    lastQueueAngle: null,
+    lastQueueType: null,
+    lastQueueIncomplete: false,
+    lastQueueBurst: 0,
+    lastQueueTarget: 2,
+  };
+
+  function angleDeltaAbs(a, b) {
+    return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  }
+
+  function stepLiveAI(dt) {
+    const profile = AI_PROFILES[aiMode];
+    if (!profile) return;
+
+    if (!aiState.initialized) {
+      aiState.cursorX = centerX;
+      aiState.cursorY = centerY - CASTLE_RADIUS - 60;
+      aiState.targetX = aiState.cursorX;
+      aiState.targetY = aiState.cursorY;
+      aiState.initialized = true;
+    }
+
+    if (aiState.clickFlash > 0) aiState.clickFlash = Math.max(0, aiState.clickFlash - dt * 3.5);
+
+    // Smoothly glide virtual AI cursor toward target & hover-collect real coins along the way
+    const cdx = aiState.targetX - aiState.cursorX;
+    const cdy = aiState.targetY - aiState.cursorY;
+    const cdist = Math.hypot(cdx, cdy);
+    const cursorSpeed = profile.proV2 ? 2600 : 1250;
+    if (cdist > 1) {
+      const move = Math.min(cdist, cursorSpeed * dt);
+      aiState.cursorX += (cdx / cdist) * move;
+      aiState.cursorY += (cdy / cdist) * move;
+    }
+
+    if (state === 'playing') {
+      // Collect any real dropped coins the AI cursor sweeps over (matches real 68px hoverRadius)
+      for (let i = 0; i < coins.length; i++) {
+        const c = coins[i];
+        if (!c.collecting && Math.hypot(aiState.cursorX - c.x, aiState.cursorY - c.y) <= 68) {
+          collectCoin(c);
+          if (coinTutorial && coinTutorial.coin === c) coinTutorial = null;
+        }
+      }
+
+      // Handle Wave 1-3 tutorial pauses
+      if (tutorialPause && tutorialPause.active) {
+        aiState.cooldown -= dt;
+        if (aiState.cooldown <= 0) {
+          selectedUnit = tutorialPause.requiredType;
+          const sp = tutorialPause.spawn;
+          const tx = centerX + Math.cos(sp.angle) * (CASTLE_RADIUS + 110);
+          const ty = centerY + Math.sin(sp.angle) * (CASTLE_RADIUS + 110);
+          aiState.targetX = tx;
+          aiState.targetY = ty;
+          aiState.cursorX = tx;
+          aiState.cursorY = ty;
+          aiState.clickFlash = 1;
+          aiState.lastAction = `Deploy ${UNIT_TYPES[selectedUnit].name}`;
+          deployTroopAt(tx, ty);
+          aiState.lastQueueAngle = sp.angle;
+          aiState.lastQueueType = selectedUnit;
+          aiState.lastQueueBurst = 1;
+          aiState.lastQueueTarget = 2;
+          aiState.lastQueueIncomplete = true;
+          aiState.cooldown = 0.08;
+        }
+        return;
+      }
+
+      // Handle coin tutorial pause
+      if (coinTutorial && coinTutorial.coin) {
+        const c = coinTutorial.coin;
+        aiState.targetX = c.x;
+        aiState.targetY = c.y;
+        aiState.lastAction = 'Collect coin';
+        if (Math.hypot(aiState.cursorX - c.x, aiState.cursorY - c.y) <= 44) {
+          collectCoin(c);
+          coinTutorial = null;
+        }
+        return;
+      }
+
+      if (waveState === 'returning') return;
+
+      if (aiState.lastWave !== wave) {
+        aiState.lastWave = wave;
+        aiState.lastQueueAngle = null;
+        aiState.lastQueueType = null;
+        aiState.lastQueueIncomplete = false;
+        aiState.lastQueueBurst = 0;
+        aiState.lastQueueTarget = 2;
+      }
+
+      // Decide whether to deploy a troop or sweep a dropped coin
+      aiState.cooldown = Math.max(0, aiState.cooldown - dt);
+      let didDeploy = false;
+
+      // Use the same 1-click muster buffer available to human players so cursor travel never leaves muster idle
+      const aiMaxMusters = profile.proV2 ? MAX_CONCURRENT_MUSTERS + 1 : MAX_CONCURRENT_MUSTERS;
+      if (pendingMusters.length < aiMaxMusters && gold >= 1 && aiState.cooldown <= 0) {
+        let threatAngle = null;
+        let threatType = null;
+        const enemies = units.filter((u) => u.team === 'enemy' && u.hp > 0);
+        const players = units.filter((u) => u.team === 'player' && u.hp > 0);
+        const allSpawned = pendingSpawns.length === 0;
+        const hasLiveBoss = enemies.some((e) => e.isBoss);
+        const totalEnemyWeight = enemies.reduce(
+          (acc, e) => acc + (e.isBoss ? 3.5 * (0.2 + 0.8 * (e.hp / e.maxHp)) : 0.25 + 0.75 * (e.hp / e.maxHp)),
+          0
+        );
+        const healthyPlayers = players.filter((p) => p.hp >= p.maxHp * 0.25).length + pendingMusters.length;
+        const uncontestedKeepThreat =
+          allSpawned &&
+          enemies.some((e) => {
+            const d = Math.hypot(e.x - centerX, e.y - centerY);
+            const reach =
+              CASTLE_RADIUS +
+              e.radius +
+              (e.type === 'ranged' ? BALANCE.combat.archerCastleRange : BALANCE.combat.meleeCastleRange);
+            const ttch = Math.max(0, d - reach) / Math.max(10, e.speed);
+            return ttch < 2.2 && !players.some((p) => Math.hypot(p.x - e.x, p.y - e.y) < 150);
+          });
+        const waveAlreadyWon =
+          profile.proV2 &&
+          allSpawned &&
+          !uncontestedKeepThreat &&
+          castle.hp / castle.maxHp > 0.35 &&
+          ((!hasLiveBoss &&
+            healthyPlayers >= totalEnemyWeight * (wave === MAX_WAVES ? 0.62 : wave === MAX_WAVES - 1 ? 0.52 : 0.44)) ||
+            (hasLiveBoss && healthyPlayers >= totalEnemyWeight * (wave === MAX_WAVES ? 1.22 : 1.10)) ||
+            (wave <= 4 &&
+              !hasLiveBoss &&
+              castle.hp / castle.maxHp > 0.45 &&
+              healthyPlayers >= totalEnemyWeight * 0.38 &&
+              totalEnemyWeight <= 8));
+        if (!waveAlreadyWon) {
+        // Count troops currently mustering/buffered in the queue as committed friendlies so we never double-order
+        const countPendingInArc = (targetAngle, arcWidth, counterType, enemyType) =>
+          pendingMusters.reduce((acc, m) => {
+            if (angleDeltaAbs(m.angle, targetAngle) >= arcWidth) return acc;
+            if (profile.proV2) {
+              return acc + (m.type === counterType ? 1.0 : m.type === enemyType ? 0.35 : 0.05);
+            }
+            return acc + (m.type === counterType ? 1.0 : 0.25);
+          }, 0);
+        const playerPowerFactor = Math.sqrt(
+          mods.globalHpMult * mods.ageDmgMult * (1 / mods.attackCooldownMult)
+        );
+        const powerDiv = Math.pow(playerPowerFactor, profile.proV2 ? 0.42 : 0.72);
+        const emergencySpend =
+          profile.proV2 &&
+          ((wave >= 5 && castle.hp / castle.maxHp < (castleAge === 1 ? 0.85 : 0.72)) || (wave >= 8 && castleAge < 3 && gold >= 16 && gold < 48));
+        const spendBoost = emergencySpend ? 1.32 : 1.0;
+        const qmBoost = profile.proV2 && mods.refundRate >= 0.2 && wave >= 5 && wave <= 7 && gold >= 12 ? 1.1 : 1.0;
+        const typeRatios = {
+          cavalry: Math.max(0.26, (wave <= 4 ? 0.28 : wave >= 9 ? 0.40 : 0.37) / powerDiv) * spendBoost * qmBoost,
+          melee:   Math.max(0.30, (wave <= 4 ? 0.31 : wave >= 9 ? 0.45 : 0.43) / powerDiv) * spendBoost * qmBoost,
+          ranged:  Math.max(0.35, (wave <= 4 ? 0.38 : wave >= 8 ? 0.50 : 0.47) / powerDiv) * spendBoost * qmBoost,
+        };
+        const baseRatio = profile.reuseTroops
+          ? castleAge >= 3 || wave === MAX_WAVES
+            ? 0.55
+            : profile.overbuildRatio / Math.pow(playerPowerFactor, 0.72)
+          : profile.overbuildRatio;
+
+        // Estimate expected leftover counter troops from other flanks (free troops + winning-duel surplus)
+        const getExpectedHelpers = (counterType, targetAngle) => {
+          let helpers = 0;
+          const busyCounters = [];
+          for (const p of players) {
+            if (p.type !== counterType || p.hp < p.maxHp * 0.35) continue;
+            const pa = Math.atan2(p.y - centerY, p.x - centerX);
+            if (angleDeltaAbs(pa, targetAngle) < 0.95) continue;
+            const nearEnemy = enemies.some((en) => {
+              const enA = Math.atan2(en.y - centerY, en.x - centerX);
+              return angleDeltaAbs(enA, targetAngle) >= 0.7 && Math.hypot(en.x - p.x, en.y - p.y) < 185;
+            });
+            if (p.isGuarding || !nearEnemy) {
+              helpers += 0.95;
+            } else {
+              busyCounters.push(p);
+            }
+          }
+          if (busyCounters.length > 0) {
+            const otherEnemies = enemies.filter((en) => {
+              const enA = Math.atan2(en.y - centerY, en.x - centerX);
+              return angleDeltaAbs(enA, targetAngle) >= 0.7;
+            });
+            let enemyThreat = 0;
+            for (const en of otherEnemies) {
+              if (UNIT_TYPES[counterType].beats === en.type) enemyThreat += en.isBoss ? 1.5 : 0.32;
+              else if (UNIT_TYPES[counterType].losesTo === en.type) enemyThreat += en.isBoss ? 4.0 : 1.3;
+              else enemyThreat += en.isBoss ? 2.8 : 0.8;
+            }
+            const surplus = busyCounters.length - enemyThreat;
+            if (surplus > 0.3) helpers += surplus;
+          }
+          return helpers;
+        };
+
+        // True Lanchester Deathball Pooling (Waves 1-5): pool combined counter budget onto Squad 1 (e.g. 4-5 to #1, 0 to #2)
+        const getFollowupSameTypeWeight = (enemyType, flankAngle, refTimer = 0) => {
+          if (!profile.proV2 || wave > 5 || gold < 3) return 0;
+          let extra = 0;
+          for (const sp of pendingSpawns) {
+            const deltaT = sp.timer - refTimer;
+            if (
+              sp.type === enemyType &&
+              deltaT > 0.5 &&
+              deltaT <= 5.5 &&
+              angleDeltaAbs(sp.angle, flankAngle) > 0.5 &&
+              angleDeltaAbs(sp.angle, flankAngle) < 2.2
+            ) {
+              extra += sp.count + (sp.isBoss ? 3 : 0);
+            }
+          }
+          return extra;
+        };
+
+        // HARD FULL-SQUAD COMMIT LOCK: once we start deploying a counter squad (especially Archers or Cavalry),
+        // finish committing the full needed burst together (max DPS from second 0, zero 1-at-a-time hesitation or solo deaths!).
+        if (profile.proV2 && aiState.lastQueueAngle !== null && aiState.lastQueueType) {
+          const targetEnemyType = UNIT_TYPES[aiState.lastQueueType].beats;
+          const sameFlankEnemies = enemies.filter(
+            (e) => e.type === targetEnemyType && angleDeltaAbs(Math.atan2(e.y - centerY, e.x - centerX), aiState.lastQueueAngle) < 0.9
+          );
+          const sameFlankPending = pendingSpawns.some(
+            (sp) => sp.type === targetEnemyType && sp.timer <= EARLY_WARNING_LEAD + 1.0 && angleDeltaAbs(sp.angle, aiState.lastQueueAngle) < 0.9
+          );
+          const stillActive = sameFlankEnemies.length > 0 || sameFlankPending;
+          const nowCount =
+            players.filter(
+              (p) => p.type === aiState.lastQueueType && angleDeltaAbs(Math.atan2(p.y - centerY, p.x - centerX), aiState.lastQueueAngle) < 1.05
+            ).length +
+            pendingMusters.filter(
+              (m) => m.type === aiState.lastQueueType && angleDeltaAbs(m.angle, aiState.lastQueueAngle) < 1.05
+            ).length;
+          const commitCap = wave >= 8 ? 4 : 3;
+          const liveCap = sameFlankPending ? commitCap : Math.min(commitCap, Math.max(2, Math.ceil(sameFlankEnemies.length * 0.55)));
+          const commitGoal = Math.min(liveCap, Math.max(2, aiState.lastQueueTarget));
+          const needFullCommit =
+            (wave >= 4 || players.length + pendingMusters.length <= 2) &&
+            (aiState.lastQueueType === 'ranged' || aiState.lastQueueType === 'cavalry' || sameFlankPending || wave >= 5) &&
+            nowCount < commitGoal &&
+            aiState.lastQueueBurst < commitGoal;
+          if (stillActive && ((aiState.lastQueueIncomplete && nowCount < 2) || needFullCommit)) {
+            threatAngle = aiState.lastQueueAngle;
+            threatType = targetEnemyType;
+          }
+        }
+
+        let bestUrgency = -Infinity;
+        let threatNeeded = 2;
+        if (threatType === null) for (const e of enemies) {
+          const d = Math.hypot(e.x - centerX, e.y - centerY);
+          const ea = Math.atan2(e.y - centerY, e.x - centerX);
+          const counterType = UNIT_TYPES[e.type].losesTo;
+          const sectorWidth = profile.proV2 ? 1.05 : profile.reuseTroops ? 1.15 : 0.7;
+          const inArcFriendlies =
+            players.reduce((acc, p) => {
+              const pa = Math.atan2(p.y - centerY, p.x - centerX);
+              if (angleDeltaAbs(pa, ea) >= sectorWidth) return acc;
+              if (profile.proV2) {
+                const hpW = p.hp < p.maxHp * 0.25 ? 0.45 : 1.0;
+                return acc + (p.type === counterType ? 1.0 : p.type === e.type ? 0.35 : 0.05) * hpW;
+              }
+              if (profile.reuseTroops) {
+                return acc + (p.type === counterType ? 1.0 : p.type === e.type ? 0.45 : 0.15);
+              }
+              return acc + 1;
+            }, 0) + countPendingInArc(ea, sectorWidth, counterType, e.type);
+          const helpers = profile.reuseTroops ? getExpectedHelpers(counterType, ea) : 0;
+          const helperWeight = profile.proV2
+            ? wave <= 3
+              ? 1.0
+              : d > CASTLE_RADIUS + 170
+                ? 0.65
+                : 0.3
+            : d > CASTLE_RADIUS + 145
+              ? 1.0
+              : 0.65;
+          const sectorFriendlies = inArcFriendlies + helpers * helperWeight;
+
+          const sectorEnemies = enemies.reduce((acc, o) => {
+            if (profile.proV2 && o.type !== e.type) return acc;
+            const oa = Math.atan2(o.y - centerY, o.x - centerX);
+            if (angleDeltaAbs(oa, ea) >= (profile.proV2 ? 0.65 : 0.75)) return acc;
+            if (profile.proV2) {
+              const hpFrac = Math.max(0, Math.min(1, o.hp / o.maxHp));
+              return acc + (o.isBoss ? 3.3 * (0.2 + 0.8 * hpFrac) : 0.25 + 0.75 * hpFrac);
+            }
+            return acc + (o.isBoss ? (profile.reuseTroops ? 3.3 : 1.5) : 1);
+          }, 0);
+
+          const hpRatio = castle.hp / castle.maxHp;
+          const nextAge = AGES[castleAge];
+          const savingForAge = nextAge && gold >= nextAge.cost - 7;
+          const ageGreedTank =
+            profile.proV2 &&
+            nextAge &&
+            pendingSpawns.length === 0 &&
+            gold >= nextAge.cost - 4 &&
+            gold < nextAge.cost + 3 &&
+            hpRatio > 0.28 &&
+            !e.isBoss &&
+            sectorEnemies <= 3;
+          const earlyEcon = wave <= 3;
+          const canTankChip =
+            profile.tankChip &&
+            !e.isBoss &&
+            (ageGreedTank ||
+              (e.type !== 'ranged' &&
+                ((earlyEcon && hpRatio > 0.48 && sectorEnemies <= 2 && (helpers >= 0.65 || inArcFriendlies >= 0.8)) ||
+                  (savingForAge && hpRatio > 0.58 && sectorEnemies <= 2) ||
+                  (hpRatio > 0.80 && sectorEnemies <= 1 && wave <= 5))));
+
+          const tooFarToPanic =
+            profile.tankChip &&
+            earlyEcon &&
+            e.type !== 'ranged' &&
+            !e.isBoss &&
+            d > 265 &&
+            (inArcFriendlies >= 2 || helpers >= 0.9);
+
+          const effRatio = profile.proV2 ? typeRatios[e.type] : baseRatio;
+          let needed = Math.max(1, Math.ceil(sectorEnemies * effRatio - (profile.tankChip && earlyEcon ? 0.14 : 0)));
+          if (profile.proV2 && (sectorEnemies >= 2.4 || (e.type === 'ranged' && sectorEnemies >= 1.5)) && needed < 2) needed = 2;
+          if (profile.proV2 && e.isBoss && needed < 3) needed = 3;
+          const followupW = d > 220 && helpers < 0.8 ? getFollowupSameTypeWeight(e.type, ea, 0) : 0;
+          if (followupW > 0) {
+            const poolCap = e.type === 'cavalry' ? 3 : 4;
+            const pooled = Math.min(poolCap, Math.ceil((sectorEnemies + followupW * 0.85) * effRatio));
+            if (pooled > needed) needed = pooled;
+          }
+          if (!canTankChip && !tooFarToPanic && sectorFriendlies < needed) {
+            let urgency;
+            if (profile.proV2) {
+              const reach =
+                CASTLE_RADIUS +
+                e.radius +
+                (e.type === 'ranged' ? BALANCE.combat.archerCastleRange : BALANCE.combat.meleeCastleRange);
+              const ttch = Math.max(0, d - reach) / Math.max(10, e.speed);
+              const cavRush = e.type === 'cavalry' && d < 240 ? 16 : 0;
+              const keepDangerBonus = ttch < 2.5 && inArcFriendlies < 1.0 ? 55 : 0;
+              let counterTrapPenalty = 0;
+              if (e.type === 'ranged') {
+                const nearbyPikes = enemies.filter(
+                  (en) => en.type === 'melee' && angleDeltaAbs(Math.atan2(en.y - centerY, en.x - centerX), ea) < 0.55
+                ).length;
+                if (nearbyPikes >= 4) counterTrapPenalty = -58;
+              }
+              const finishPair = inArcFriendlies >= 0.5 && inArcFriendlies < 2 && needed >= 2 ? 80 : 0;
+              const burstSticky =
+                aiState.lastQueueAngle !== null &&
+                aiState.lastQueueType === counterType &&
+                aiState.lastQueueBurst < (counterType === 'cavalry' ? 3 : 2) &&
+                angleDeltaAbs(ea, aiState.lastQueueAngle) < 0.45
+                  ? counterType === 'cavalry'
+                    ? 68
+                    : 48
+                  : 0;
+              urgency =
+                120 -
+                ttch * 12 +
+                (e.type === 'ranged' ? 35 : 0) +
+                cavRush +
+                keepDangerBonus +
+                counterTrapPenalty +
+                finishPair +
+                burstSticky +
+                (e.isBoss ? 38 : 0) +
+                (needed - sectorFriendlies) * 6;
+            } else {
+              urgency =
+                1000 - d + (e.type === 'ranged' ? 140 : 0) + (e.isBoss && profile.reuseTroops ? 240 : 0);
+            }
+            if (urgency > bestUrgency) {
+              bestUrgency = urgency;
+              threatAngle = ea;
+              threatType = e.type;
+              threatNeeded = needed;
+            }
+          }
+        }
+
+        if (threatType === null) {
+          let bestSpawnScore = -Infinity;
+          for (const sp of pendingSpawns) {
+            const leadWindow = profile.proV2
+              ? wave <= 3
+                ? players.length + pendingMusters.length <= 1
+                  ? 4.2
+                  : 1.5
+                : EARLY_WARNING_LEAD + 1.0
+              : profile.tankChip
+                ? wave <= 3
+                  ? 2.5
+                  : 4.2
+                : profile.reuseTroops
+                  ? 3.8
+                  : EARLY_WARNING_LEAD;
+            if (sp.timer <= leadWindow) {
+              const counterType = UNIT_TYPES[sp.type].losesTo;
+              const spArc = profile.reuseTroops ? 1.0 : 0.7;
+              const inArcFriendlies =
+                players.reduce((acc, p) => {
+                  const pa = Math.atan2(p.y - centerY, p.x - centerX);
+                  if (angleDeltaAbs(pa, sp.angle) >= spArc) return acc;
+                  if (profile.reuseTroops) return acc + (p.type === counterType ? 1.0 : 0.15);
+                  return acc + 1;
+                }, 0) + countPendingInArc(sp.angle, spArc, counterType, sp.type);
+              const helpers = profile.reuseTroops ? getExpectedHelpers(counterType, sp.angle) : 0;
+              const helperMult = profile.proV2 && wave >= 4 ? (wave >= 8 ? 0.2 : 0.45) : 1.0;
+              const sectorFriendlies = inArcFriendlies + helpers * helperMult;
+              const spWeight = sp.count + (sp.isBoss && profile.reuseTroops ? 3.5 : 0);
+              const effRatio = profile.proV2
+                ? typeRatios[sp.type] * (wave === MAX_WAVES ? 1.00 : 0.92)
+                : baseRatio * 0.72;
+              let needed = Math.max(1, Math.ceil(spWeight * effRatio));
+              if (profile.proV2 && spWeight >= 3 && helpers < 0.7 && needed < 2) needed = 2;
+              const followupW = helpers < 0.7 ? getFollowupSameTypeWeight(sp.type, sp.angle, sp.timer) : 0;
+              if (followupW > 0) {
+                const poolCap = sp.type === 'cavalry' ? 3 : 4;
+                const pooled = Math.min(poolCap, Math.ceil((spWeight + followupW * 0.85) * effRatio));
+                if (pooled > needed) needed = pooled;
+              }
+              if (sectorFriendlies < needed) {
+                if (profile.proV2) {
+                  const finishPair = inArcFriendlies >= 0.5 && inArcFriendlies < 2 && needed >= 2 ? 80 : 0;
+                  const burstSticky =
+                    aiState.lastQueueAngle !== null &&
+                    aiState.lastQueueType === counterType &&
+                    aiState.lastQueueBurst < (counterType === 'cavalry' ? 3 : 2) &&
+                    angleDeltaAbs(sp.angle, aiState.lastQueueAngle) < 0.45
+                      ? 40
+                      : 0;
+                  const score = 120 - sp.timer * 18 + finishPair + burstSticky + (sp.type === 'ranged' ? 24 : 0) + (sp.isBoss ? 18 : 0);
+                  if (score > bestSpawnScore) {
+                    bestSpawnScore = score;
+                    threatAngle = sp.angle;
+                    threatType = sp.type;
+                    threatNeeded = needed;
+                  }
+                } else {
+                  threatAngle = sp.angle;
+                  threatType = sp.type;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // Wave 10, Age III surplus, or emergency low-HP spending: stop surplus dumping once standing army already covers live + pending enemies!
+        const pendingWeight = pendingSpawns.reduce((acc, sp) => acc + sp.count + (sp.isBoss ? 3.5 : 0), 0);
+        const needSurplus =
+          (!allSpawned && healthyPlayers < (totalEnemyWeight + pendingWeight) * (wave === MAX_WAVES ? 0.68 : wave === MAX_WAVES - 1 ? 0.54 : 0.44)) ||
+          (wave >= 9
+            ? totalEnemyWeight > Math.max(9, healthyPlayers * 0.90) || (hasLiveBoss && healthyPlayers < totalEnemyWeight * 1.22)
+            : totalEnemyWeight > healthyPlayers * 1.12);
+        if (
+          threatType === null &&
+          profile.proV2 &&
+          needSurplus &&
+          (wave === MAX_WAVES || (castleAge >= 3 && gold >= 10) || (emergencySpend && gold >= 8))
+        ) {
+          let bestDef = -Infinity;
+          for (const e of enemies) {
+            const d = Math.hypot(e.x - centerX, e.y - centerY);
+            const ea = Math.atan2(e.y - centerY, e.x - centerX);
+            const ct = UNIT_TYPES[e.type].losesTo;
+            const inArc =
+              players.reduce(
+                (acc, p) => (angleDeltaAbs(Math.atan2(p.y - centerY, p.x - centerX), ea) < 1.0 && p.type === ct ? acc + 1 : acc),
+                0
+              ) + countPendingInArc(ea, 1.0, ct, e.type);
+            const st = enemies.reduce((acc, o) => {
+              if (o.type !== e.type || angleDeltaAbs(Math.atan2(o.y - centerY, o.x - centerX), ea) >= 0.65) return acc;
+              const hpFrac = Math.max(0, Math.min(1, o.hp / o.maxHp));
+              return acc + (o.isBoss ? 3.5 * (0.2 + 0.8 * hpFrac) : 0.25 + 0.75 * hpFrac);
+            }, 0);
+            if (!e.isBoss && (st < 5.0 || d > (wave >= 9 ? 310 : 280) || (allSpawned && enemies.length <= 10))) continue;
+            const closeCounters = players.filter((p) => p.type === ct && Math.hypot(p.x - e.x, p.y - e.y) < 130).length;
+            if (!e.isBoss && closeCounters >= Math.max(3, Math.ceil(st * 0.42))) continue;
+            const surplusCap = wave === MAX_WAVES ? (e.isBoss ? 1.04 : 0.70) : wave === MAX_WAVES - 1 ? (e.isBoss ? 0.96 : 0.64) : (e.isBoss ? 0.86 : 0.48);
+            if (inArc >= st * surplusCap) continue;
+            const reach =
+              CASTLE_RADIUS +
+              e.radius +
+              (e.type === 'ranged' ? BALANCE.combat.archerCastleRange : BALANCE.combat.meleeCastleRange);
+            const ttch = Math.max(0, d - reach) / Math.max(10, e.speed);
+            const cavTrap =
+              e.type === 'ranged' &&
+              enemies.filter((en) => en.type === 'melee' && angleDeltaAbs(Math.atan2(en.y - centerY, en.x - centerX), ea) < 0.55).length >= 4
+                ? -55
+                : 0;
+            const burstSticky =
+              aiState.lastQueueAngle !== null &&
+              aiState.lastQueueType === ct &&
+              aiState.lastQueueBurst < (ct === 'cavalry' ? 4 : 3) &&
+              angleDeltaAbs(ea, aiState.lastQueueAngle) < 0.45
+                ? ct === 'cavalry'
+                  ? 58
+                  : 38
+                : 0;
+            const s = (st * 0.72 - inArc) * 11 - ttch * 16 + cavTrap + burstSticky + (e.type === 'ranged' ? 24 : 0) + (e.isBoss ? 32 : 0);
+            if (s > bestDef) {
+              bestDef = s;
+              threatAngle = ea;
+              threatType = e.type;
+              threatNeeded = Math.max(2, Math.ceil(st * 0.72));
+            }
+          }
+          for (const sp of pendingSpawns) {
+            if (sp.timer > (wave === MAX_WAVES ? 4.4 : 3.6)) continue;
+            const ct = UNIT_TYPES[sp.type].losesTo;
+            const inArc =
+              players.reduce(
+                (acc, p) => (angleDeltaAbs(Math.atan2(p.y - centerY, p.x - centerX), sp.angle) < 1.0 && p.type === ct ? acc + 1 : acc),
+                0
+              ) + countPendingInArc(sp.angle, 1.0, ct, sp.type);
+            const st = sp.count + (sp.isBoss ? 3.5 : 0);
+            if (inArc >= st * (wave === MAX_WAVES ? 0.68 : wave === MAX_WAVES - 1 ? 0.56 : 0.45)) continue;
+            const s = (st * 0.65 - inArc) * 12 - sp.timer * 10 + (sp.type === 'ranged' ? 24 : 0) + (sp.isBoss ? 22 : 0);
+            if (s > bestDef) {
+              bestDef = s;
+              threatAngle = sp.angle;
+              threatType = sp.type;
+              threatNeeded = Math.max(2, Math.ceil(st * 0.65));
+            }
+          }
+          if (threatType === null && pendingSpawns.length > 0 && wave === MAX_WAVES) {
+            const sp = pendingSpawns.reduce((a, b) => (a.timer < b.timer ? a : b));
+            const ct = UNIT_TYPES[sp.type].losesTo;
+            const inArc =
+              players.reduce(
+                (acc, p) => (angleDeltaAbs(Math.atan2(p.y - centerY, p.x - centerX), sp.angle) < 1.0 && p.type === ct ? acc + 1 : acc),
+                0
+              ) + countPendingInArc(sp.angle, 1.0, ct, sp.type);
+            const st = sp.count + (sp.isBoss ? 3.5 : 0);
+            if (sp.timer <= 5.5 && inArc < st * 0.68) {
+              threatAngle = sp.angle;
+              threatType = sp.type;
+              threatNeeded = Math.max(2, Math.ceil(st * 0.65));
+            }
+          }
+        }
+
+        if (threatType) {
+          let chooseType = UNIT_TYPES[threatType].losesTo;
+          if (Math.random() > profile.counterAccuracy) {
+            chooseType = UNIT_KEYS[Math.floor(Math.random() * 3)];
+          }
+          // Flank-Offsetting on mixed flanks: offset ~10° (0.18 rad) away from live enemy counters within 0.5 rad (stays 100% inside lane-lock)
+          // Never re-offset a locked pair/burst angle so full squads stay tightly grouped together!
+          let deployAngle = threatAngle;
+          if (profile.proV2 && !(aiState.lastQueueAngle !== null && aiState.lastQueueAngle === threatAngle)) {
+            const myCounter = UNIT_TYPES[chooseType].losesTo;
+            let leftDanger = 0;
+            let rightDanger = 0;
+            for (const en of enemies) {
+              if (en.type !== myCounter) continue;
+              const enA = Math.atan2(en.y - centerY, en.x - centerX);
+              const signed = Math.atan2(Math.sin(enA - threatAngle), Math.cos(enA - threatAngle));
+              if (Math.abs(signed) < 0.5) {
+                if (signed >= 0) rightDanger++;
+                else leftDanger++;
+              }
+            }
+            if (leftDanger > 0 || rightDanger > 0) {
+              deployAngle = threatAngle + (rightDanger >= leftDanger ? -0.18 : 0.18);
+            }
+          }
+          selectedUnit = chooseType;
+          // Side-by-side formation spread (~24px lateral spacing at rally ring) so pairs stand shoulder-to-shoulder instead of single-file
+          const sideSpread =
+            profile.proV2 &&
+            aiState.lastQueueAngle !== null &&
+            aiState.lastQueueType === chooseType &&
+            angleDeltaAbs(deployAngle, aiState.lastQueueAngle) < 0.45
+              ? aiState.lastQueueBurst % 2 === 1
+                ? 0.16
+                : -0.16
+              : 0;
+          const clickAngle = deployAngle + sideSpread;
+          const tx = centerX + Math.cos(clickAngle) * (CASTLE_RADIUS + 95);
+          const ty = centerY + Math.sin(clickAngle) * (CASTLE_RADIUS + 95);
+          aiState.targetX = tx;
+          aiState.targetY = ty;
+          const clickSnap = profile.proV2 ? 68 : 46;
+          if (Math.hypot(aiState.cursorX - tx, aiState.cursorY - ty) <= clickSnap) {
+            aiState.clickFlash = 1;
+            aiState.lastAction = `${UNIT_TYPES[chooseType].icon} ${UNIT_TYPES[chooseType].name}`;
+            deployTroopAt(tx, ty);
+            aiState.cooldown = profile.reactionDelay;
+            const nowInArc =
+              players.filter((p) => p.type === chooseType && angleDeltaAbs(Math.atan2(p.y - centerY, p.x - centerX), deployAngle) < 1.05).length +
+              pendingMusters.filter((m) => m.type === chooseType && angleDeltaAbs(m.angle, deployAngle) < 1.05).length;
+            if (
+              aiState.lastQueueAngle !== null &&
+              aiState.lastQueueType === chooseType &&
+              angleDeltaAbs(deployAngle, aiState.lastQueueAngle) < 0.45
+            ) {
+              aiState.lastQueueBurst++;
+            } else {
+              aiState.lastQueueBurst = 1;
+              aiState.lastQueueTarget = threatNeeded;
+            }
+            aiState.lastQueueAngle = deployAngle;
+            aiState.lastQueueType = chooseType;
+            aiState.lastQueueIncomplete = nowInArc < 2;
+            didDeploy = true;
+          }
+        }
+        }
+      }
+
+      // Smart Coin-Sweep Pathing: swoop for dropped coin clusters whenever not actively clicking to deploy
+      if (!didDeploy) {
+        let bestCoin = null;
+        let bestScore = -Infinity;
+        // Estimate next flank anchor for path-aware sweeping
+        let nextX = centerX;
+        let nextY = centerY;
+        if (pendingSpawns.length > 0) {
+          const sp = pendingSpawns.reduce((a, b) => (a.timer < b.timer ? a : b));
+          nextX = centerX + Math.cos(sp.angle) * (CASTLE_RADIUS + 95);
+          nextY = centerY + Math.sin(sp.angle) * (CASTLE_RADIUS + 95);
+        }
+        for (let i = 0; i < coins.length; i++) {
+          const c = coins[i];
+          if (c.collecting) continue;
+          const dCursor = Math.hypot(c.x - aiState.cursorX, c.y - aiState.cursorY);
+          if (!profile.proV2) {
+            if (-dCursor > bestScore) {
+              bestScore = -dCursor;
+              bestCoin = c;
+            }
+            continue;
+          }
+          let cluster = 0;
+          for (let j = 0; j < coins.length; j++) {
+            if (i === j || coins[j].collecting) continue;
+            if (Math.hypot(coins[j].x - c.x, coins[j].y - c.y) <= 85) cluster++;
+          }
+          const dNext = Math.hypot(c.x - nextX, c.y - nextY);
+          const score = cluster * 95 - dCursor - dNext * 0.3;
+          if (score > bestScore) {
+            bestScore = score;
+            bestCoin = c;
+          }
+        }
+        if (bestCoin) {
+          aiState.targetX = bestCoin.x;
+          aiState.targetY = bestCoin.y;
+          aiState.lastAction = '🪙 Sweeping coins';
+        }
+      }
+    } else if (state === 'perk') {
+      aiState.perkTimer += dt;
+      if (aiState.perkTimer >= 0.75 && !perkChoicesEl.classList.contains('perk-locked')) {
+        aiState.perkTimer = 0;
+        const nextAge = AGES[castleAge];
+        const emergencyHeal = castle.hp / castle.maxHp < 0.5;
+        const effReserve = profile.proV2
+          ? wave === MAX_WAVES - 1
+            ? 0
+            : emergencyHeal
+              ? 1
+              : 4
+          : profile.ageReserve ?? 4;
+        if (nextAge && Math.floor(gold) >= nextAge.cost + effReserve && profile.buyAges) {
+          upgradeCastleAge();
+          aiState.lastAction = `Age ${nextAge.roman}!`;
+        }
+        if (perkChoices.length > 0) {
+          const taxCount = activePerks.tax_collectors || 0;
+          const qmCount = activePerks.quartermaster || 0;
+          const swiftCount = activePerks.swift_muster || 0;
+          const cmCount = activePerks.counter_mastery || 0;
+          const cavPowCount = activePerks.cavalry_power || 0;
+          const needPreW10Repair = wave === MAX_WAVES - 1 && castle.hp / castle.maxHp < 0.88;
+          const prio = profile.proV2
+            ? castle.hp / castle.maxHp < 0.42 || needPreW10Repair
+              ? ['castle_repair', 'volley_drills', 'swift_muster', 'cavalry_power', 'counter_mastery', 'forged_armor']
+              : wave <= 4 && taxCount + qmCount < 2
+                ? ['tax_collectors', 'quartermaster', 'counter_mastery', 'swift_muster', 'cavalry_power', 'archer_power', 'melee_power', 'volley_drills', 'forged_armor', 'war_drums']
+                : cmCount < 1
+                  ? ['counter_mastery', 'swift_muster', 'volley_drills', 'cavalry_power', 'archer_power', 'melee_power', 'forged_armor', 'war_drums', 'tax_collectors', 'quartermaster']
+                  : swiftCount < 3
+                    ? ['swift_muster', 'volley_drills', 'cavalry_power', 'archer_power', 'melee_power', 'forged_armor', 'counter_mastery', 'war_drums', 'tax_collectors', 'quartermaster']
+                    : cavPowCount < 1
+                      ? ['cavalry_power', 'volley_drills', 'archer_power', 'melee_power', 'forged_armor', 'counter_mastery', 'war_drums', 'swift_muster', 'castle_repair']
+                      : ['volley_drills', 'archer_power', 'melee_power', 'forged_armor', 'cavalry_power', 'counter_mastery', 'war_drums', 'swift_muster', 'castle_repair']
+            : castle.hp / castle.maxHp < 0.45
+              ? ['castle_repair', 'swift_muster', 'volley_drills', 'forged_armor', 'tax_collectors']
+              : profile.perkMode === 'econ' && wave <= 5
+                ? ['tax_collectors', 'quartermaster', 'swift_muster', 'volley_drills', 'forged_armor', 'counter_mastery']
+                : ['swift_muster', 'volley_drills', 'forged_armor', 'counter_mastery', 'melee_power', 'cavalry_power'];
+          const topTier = new Set(
+            prio.slice(0, profile.proV2 ? (needPreW10Repair || (castleAge >= 3 && swiftCount < 2) ? 1 : castleAge >= 3 ? (swiftCount < 3 ? 2 : 3) : 2) : 3)
+          );
+          const nextA = AGES[castleAge];
+          const canReroll =
+            profile.useRerolls &&
+            gold >= PERK_REROLL_COST &&
+            (profile.proV2
+              ? !nextA
+                ? gold >= 10
+                : (needPreW10Repair && gold >= 12) || gold >= nextA.cost + 8
+              : !nextA
+                ? gold >= 8
+                : gold >= nextA.cost + 10);
+          if (canReroll && !perkChoices.some((c) => topTier.has(c.id))) {
+            rerollPerks();
+            return;
+          }
+          const ranked = [...perkChoices].sort(
+            (a, b) =>
+              (prio.indexOf(a.id) === -1 ? 99 : prio.indexOf(a.id)) -
+              (prio.indexOf(b.id) === -1 ? 99 : prio.indexOf(b.id))
+          );
+          selectPerk(ranked[0]);
+        }
+      }
+    } else {
+      aiState.perkTimer = 0;
+    }
+  }
+
+  function drawAiCursor() {
+    if (aiMode === 'off' || state !== 'playing' || !aiState.initialized) return;
+    ctx.save();
+    ctx.translate(aiState.cursorX, aiState.cursorY);
+
+    // Subtle click ripple
+    if (aiState.clickFlash > 0) {
+      const r = 9 + (1 - aiState.clickFlash) * 20;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${aiState.clickFlash * 0.35})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Translucent targeting ring
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Soft center dot
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+    ctx.fill();
+
+    ctx.restore();
+  }
 
   if (_isLocalDev && _initParams.get('hidebar') !== '1') {
     const hudRight = document.querySelector('.hud-right');
@@ -6256,11 +7451,262 @@
       };
       speedBtn.addEventListener('click', cycleSpeed);
       window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         if (e.key === 'f' || e.key === 'F') cycleSpeed();
       });
       renderSpeedBtn();
       hudRight.insertBefore(speedBtn, hudRight.firstChild);
+
+      // Watch-AI toggle button
+      const aiModes = ['off', 'pro', 'balanced'];
+      const aiBtn = document.createElement('button');
+      aiBtn.type = 'button';
+      aiBtn.className = 'icon-btn';
+      aiBtn.title = 'Toggle Live Watch-AI (A)';
+      aiBtn.style.cssText = 'width:auto;padding:0 10px;font-size:12px;font-weight:800;letter-spacing:0.02em;';
+      const renderAiBtn = () => {
+        const active = aiMode !== 'off';
+        aiBtn.textContent = active ? `🤖 ${AI_PROFILES[aiMode].label}` : '🤖 AI';
+        aiBtn.style.color = active ? '#38bdf8' : '';
+        aiBtn.style.borderColor = active ? 'rgba(56, 189, 248, 0.75)' : '';
+      };
+      const cycleAi = () => {
+        const idx = aiModes.indexOf(aiMode);
+        aiMode = aiModes[(idx + 1) % aiModes.length];
+        aiState.cooldown = 0;
+        aiState.perkTimer = 0;
+        renderAiBtn();
+      };
+      aiBtn.addEventListener('click', cycleAi);
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === 'a' || e.key === 'A') cycleAi();
+      });
+      renderAiBtn();
+      hudRight.insertBefore(aiBtn, hudRight.firstChild);
+
+      // =====================================================================
+      // LIVE TESTER / BALANCE TUNER PANEL (⚙️ Tune button or 'T' key / ?tune=1)
+      // =====================================================================
+      const STORAGE_KEY = 'fortress_balance_overrides_v2';
+      const deepMerge = (target, src) => {
+        if (!src || typeof src !== 'object') return;
+        for (const [k, v] of Object.entries(src)) {
+          if (Array.isArray(v) && Array.isArray(target[k])) {
+            v.forEach((item, idx) => {
+              if (item && typeof item === 'object' && target[k][idx]) deepMerge(target[k][idx], item);
+            });
+          } else if (v && typeof v === 'object' && target[k] && typeof target[k] === 'object') {
+            deepMerge(target[k], v);
+          } else if (v !== undefined) {
+            target[k] = v;
+          }
+        }
+      };
+
+      // Restore any saved tester overrides from localStorage
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          deepMerge(BALANCE, JSON.parse(saved));
+          syncBalanceFromConfig();
+          castle.maxHp = CASTLE_MAX_HP;
+          castle.hp = CASTLE_MAX_HP;
+          gold = STARTING_GOLD;
+        }
+      } catch (_) {}
+
+      const saveOverrides = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(BALANCE));
+        } catch (_) {}
+      };
+
+      const tunerPanel = document.createElement('div');
+      tunerPanel.id = 'tester-tuner-panel';
+      tunerPanel.style.cssText =
+        'position:fixed;top:58px;right:14px;width:300px;max-height:calc(100vh - 76px);overflow-y:auto;' +
+        'background:rgba(15,23,42,0.95);border:1px solid rgba(148,163,184,0.35);border-radius:12px;' +
+        'padding:12px 14px;color:#e2e8f0;font:600 12px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;' +
+        'z-index:9999;box-shadow:0 14px 36px rgba(0,0,0,0.55);display:none;';
+
+      const FIELDS = [
+        { section: 'Combat' },
+        { label: 'Homing Arrows', path: ['combat', 'homingArrows'], type: 'bool' },
+        { label: 'Counter Mult', path: ['combat', 'baseCounterMult'], min: 1.5, max: 5, step: 0.1 },
+        { label: 'Disadvantage Mult', path: ['combat', 'disadvantageMult'], min: 0.2, max: 1.0, step: 0.02 },
+        { label: 'Arrow Speed', path: ['combat', 'arrowSpeed'], min: 150, max: 500, step: 10 },
+        { label: 'Archer Castle Range', path: ['combat', 'archerCastleRange'], min: 20, max: 140, step: 5 },
+        { section: 'Economy & Keep' },
+        { label: 'Starting Gold', path: ['economy', 'startingGold'], min: 4, max: 30, step: 1 },
+        { label: 'Castle Max HP', path: ['economy', 'castleMaxHp'], min: 300, max: 1500, step: 50 },
+        { label: 'Wave Regen %', path: ['economy', 'waveRegenPct'], min: 0, max: 0.5, step: 0.05 },
+        { label: 'Max Concurrent Musters', path: ['economy', 'maxConcurrentMusters'], min: 1, max: 4, step: 1 },
+        { label: 'Age II Cost', path: ['ages', 1, 'cost'], min: 8, max: 40, step: 1 },
+        { label: 'Age III Cost', path: ['ages', 2, 'cost'], min: 20, max: 100, step: 2 },
+        { section: 'Troops (Build / HP / DMG)' },
+        { label: 'Pikeman Build (s)', path: ['units', 'melee', 'buildTime'], min: 0.3, max: 2.0, step: 0.05 },
+        { label: 'Archer Build (s)', path: ['units', 'ranged', 'buildTime'], min: 0.3, max: 2.0, step: 0.05 },
+        { label: 'Cavalry Build (s)', path: ['units', 'cavalry', 'buildTime'], min: 0.3, max: 2.0, step: 0.05 },
+        { label: 'Pikeman HP', path: ['units', 'melee', 'hp'], min: 60, max: 260, step: 5 },
+        { label: 'Archer HP', path: ['units', 'ranged', 'hp'], min: 40, max: 180, step: 4 },
+        { label: 'Cavalry HP', path: ['units', 'cavalry', 'hp'], min: 60, max: 220, step: 4 },
+        { label: 'Pikeman DMG', path: ['units', 'melee', 'damage'], min: 8, max: 40, step: 1 },
+        { label: 'Archer DMG', path: ['units', 'ranged', 'damage'], min: 6, max: 35, step: 1 },
+        { label: 'Cavalry DMG', path: ['units', 'cavalry', 'damage'], min: 8, max: 40, step: 1 },
+        { section: 'Wave Scaling' },
+        { label: 'Count Scale Mult', path: ['waves', 'countScaleMult'], min: 0.5, max: 2.5, step: 0.05 },
+        { label: 'Count Scale Power', path: ['waves', 'countScalePower'], min: 1.0, max: 2.4, step: 0.05 },
+        { label: 'Stagger Base (s)', path: ['waves', 'staggerBase'], min: 2.0, max: 7.0, step: 0.2 },
+        { label: 'Stagger Min (s)', path: ['waves', 'staggerMin'], min: 0.5, max: 2.5, step: 0.05 },
+      ];
+
+      const getAt = (obj, p) => p.reduce((acc, key) => acc[key], obj);
+      const setAt = (obj, p, val) => {
+        let cur = obj;
+        for (let i = 0; i < p.length - 1; i++) cur = cur[i === p.length - 1 ? p[i] : p[i]];
+        cur[p[p.length - 1]] = val;
+      };
+
+      const renderTunerContents = () => {
+        tunerPanel.innerHTML = '';
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,0.2);';
+        hdr.innerHTML = '<span style="font-size:13px;font-weight:800;color:#fde047;">⚙️ Balance Tester</span><span style="font-size:10px;color:#94a3b8;">shared w/ balance.js</span>';
+        tunerPanel.appendChild(hdr);
+
+        for (const f of FIELDS) {
+          if (f.section) {
+            const sec = document.createElement('div');
+            sec.textContent = f.section.toUpperCase();
+            sec.style.cssText = 'margin:10px 0 4px;font-size:10px;letter-spacing:0.08em;color:#94a3b8;font-weight:800;';
+            tunerPanel.appendChild(sec);
+            continue;
+          }
+          const row = document.createElement('label');
+          row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0;';
+          const lbl = document.createElement('span');
+          lbl.textContent = f.label;
+          lbl.style.cssText = 'color:#cbd5e1;flex:1;';
+          row.appendChild(lbl);
+
+          const curVal = getAt(BALANCE, f.path);
+          if (f.type === 'bool') {
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = !!curVal;
+            cb.style.cssText = 'width:16px;height:16px;accent-color:#38bdf8;cursor:pointer;';
+            cb.addEventListener('change', () => {
+              setAt(BALANCE, f.path, cb.checked);
+              syncBalanceFromConfig();
+              saveOverrides();
+            });
+            row.appendChild(cb);
+          } else {
+            const num = document.createElement('input');
+            num.type = 'number';
+            num.min = String(f.min);
+            num.max = String(f.max);
+            num.step = String(f.step);
+            num.value = String(curVal);
+            num.style.cssText =
+              'width:72px;padding:3px 6px;border-radius:6px;border:1px solid rgba(148,163,184,0.35);' +
+              'background:#0f172a;color:#f8fafc;font:700 12px monospace;text-align:right;';
+            num.addEventListener('change', () => {
+              const v = parseFloat(num.value);
+              if (!Number.isFinite(v)) return;
+              setAt(BALANCE, f.path, v);
+              syncBalanceFromConfig();
+              saveOverrides();
+              updateHUD();
+            });
+            row.appendChild(num);
+          }
+          tunerPanel.appendChild(row);
+        }
+
+        const btnRow = document.createElement('div');
+        btnRow.style.cssText = 'display:flex;gap:6px;margin-top:12px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.2);';
+        const mkBtn = (text, bg, onClick) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = text;
+          b.style.cssText = `flex:1;padding:6px 6px;border-radius:7px;border:none;background:${bg};color:#0f172a;font:800 11px -apple-system,sans-serif;cursor:pointer;`;
+          b.addEventListener('click', onClick);
+          return b;
+        };
+
+        btnRow.appendChild(
+          mkBtn('Restart', '#38bdf8', () => {
+            syncBalanceFromConfig();
+            sfx.init();
+            resetGame();
+          })
+        );
+        const copyBtn = mkBtn('Copy JSON', '#fde047', () => {
+          const text = JSON.stringify(BALANCE, null, 2);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+              copyBtn.textContent = 'Copied!';
+              setTimeout(() => (copyBtn.textContent = 'Copy JSON'), 1200);
+            });
+          } else {
+            console.log(text);
+          }
+        });
+        btnRow.appendChild(copyBtn);
+        btnRow.appendChild(
+          mkBtn('Reset', '#94a3b8', () => {
+            if (typeof window.createDefaultFortressBalance === 'function') {
+              deepMerge(BALANCE, window.createDefaultFortressBalance());
+            }
+            try {
+              localStorage.removeItem(STORAGE_KEY);
+            } catch (_) {}
+            syncBalanceFromConfig();
+            renderTunerContents();
+            updateHUD();
+          })
+        );
+        tunerPanel.appendChild(btnRow);
+      };
+
+      document.body.appendChild(tunerPanel);
+
+      const tuneBtn = document.createElement('button');
+      tuneBtn.type = 'button';
+      tuneBtn.className = 'icon-btn';
+      tuneBtn.title = 'Toggle Balance Tester (T)';
+      tuneBtn.style.cssText = 'width:auto;padding:0 10px;font-size:12px;font-weight:800;letter-spacing:0.02em;';
+      let tunerOpen = _initParams.get('tune') === '1';
+      const renderTuneBtn = () => {
+        tuneBtn.textContent = '⚙️ Tune';
+        tuneBtn.style.color = tunerOpen ? '#fde047' : '';
+        tuneBtn.style.borderColor = tunerOpen ? 'rgba(251, 191, 36, 0.7)' : '';
+        tunerPanel.style.display = tunerOpen ? 'block' : 'none';
+        if (tunerOpen) renderTunerContents();
+      };
+      const toggleTuner = () => {
+        tunerOpen = !tunerOpen;
+        renderTuneBtn();
+      };
+      tuneBtn.addEventListener('click', toggleTuner);
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === 't' || e.key === 'T') toggleTuner();
+      });
+      renderTuneBtn();
+      hudRight.insertBefore(tuneBtn, hudRight.firstChild);
     }
+  }
+
+  // Auto-start immediately when launched with ?ai=pro or ?ai=balanced
+  if (_initParams.has('ai') && aiMode !== 'off' && !_initParams.has('sandbox')) {
+    setTimeout(() => {
+      if (state === 'start') {
+        btnStart.click();
+      }
+    }, 150);
   }
 
   function loop(now) {
@@ -6273,11 +7719,13 @@
       const subDt = totalDt / steps;
       for (let s = 0; s < steps; s++) {
         if (state !== 'playing') break;
+        if (aiMode !== 'off') stepLiveAI(subDt);
         update(subDt);
       }
     } else {
       time += dt;
       if (state === 'perk') {
+        if (aiMode !== 'off') stepLiveAI(dt);
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.x += pt.vx * dt;
@@ -6294,12 +7742,201 @@
           if (ft.life <= 0) floatingTexts.splice(i, 1);
         }
       } else if (state === 'start') {
+        stepMenuBackgroundBattle(dt);
         stepAndRenderDemo(dt);
       }
     }
 
     render();
     requestAnimationFrame(loop);
+  }
+
+  // =========================================================================
+  // HOME SCREEN LIVE BACKGROUND BATTLES (real update() engine, visible outer flanks)
+  // =========================================================================
+  let menuAttractActive = false;
+  const menuBgState = {
+    initialized: false,
+    spawnTimer: 0,
+  };
+
+  function spawnVisibleMenuBattle(side, immediate = false) {
+    // Pick random battleground points anywhere across the visible left/right/top/bottom regions of the map
+    const pad = 65;
+    let cx, cy;
+    if (side === 'left') {
+      cx = pad + Math.random() * Math.max(80, width * 0.28 - pad);
+      cy = pad + Math.random() * Math.max(80, height - pad * 2);
+    } else if (side === 'right') {
+      cx = width - pad - Math.random() * Math.max(80, width * 0.28 - pad);
+      cy = pad + Math.random() * Math.max(80, height - pad * 2);
+    } else {
+      cx = pad + Math.random() * Math.max(80, width - pad * 2);
+      cy = Math.random() < 0.5 ? pad + Math.random() * 70 : height - pad - Math.random() * 70;
+    }
+
+    // Check which side is currently winning in THIS region (left vs right) so neither flank snowballs
+    let playerAlive = 0;
+    let enemyAlive = 0;
+    const playerTypes = { melee: 0, ranged: 0, cavalry: 0 };
+    const enemyTypes = { melee: 0, ranged: 0, cavalry: 0 };
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.hp <= 0) continue;
+      if (side === 'left' && u.x >= centerX) continue;
+      if (side === 'right' && u.x < centerX) continue;
+      if (u.team === 'player') {
+        playerAlive++;
+        playerTypes[u.type]++;
+      } else {
+        enemyAlive++;
+        enemyTypes[u.type]++;
+      }
+    }
+
+    const dominantOf = (counts) =>
+      UNIT_KEYS.reduce((best, k) => (counts[k] > counts[best] ? k : best), UNIT_KEYS[Math.floor(Math.random() * 3)]);
+
+    const clashAngle = Math.random() * Math.PI * 2;
+    const tx = -Math.sin(clashAngle);
+    const ty = Math.cos(clashAngle);
+    const sep = immediate ? 48 : 88;
+
+    let enemyType = UNIT_KEYS[Math.floor(Math.random() * 3)];
+    let playerType = UNIT_KEYS[Math.floor(Math.random() * 3)];
+    let eCount = 3 + Math.floor(Math.random() * 2);
+    let pCount = 3 + Math.floor(Math.random() * 2);
+
+    if (!immediate && playerAlive >= enemyAlive + 3) {
+      // Blue is snowballing -> spawn red counter reinforcements only (or heavier red wave)
+      enemyType = UNIT_TYPES[dominantOf(playerTypes)].losesTo;
+      eCount = Math.min(7, 4 + Math.floor((playerAlive - enemyAlive) / 2));
+      pCount = 0;
+    } else if (!immediate && enemyAlive >= playerAlive + 3) {
+      // Red is snowballing -> spawn blue counter reinforcements only (or heavier blue wave)
+      playerType = UNIT_TYPES[dominantOf(enemyTypes)].losesTo;
+      pCount = Math.min(7, 4 + Math.floor((enemyAlive - playerAlive) / 2));
+      eCount = 0;
+    }
+
+    const eSpec = UNIT_TYPES[enemyType];
+    const pSpec = UNIT_TYPES[playerType];
+
+    for (let i = 0; i < eCount; i++) {
+      const spread = (i - (eCount - 1) / 2) * 18;
+      const radial = (i % 2) * 14;
+      const ex = Math.max(24, Math.min(width - 24, cx + Math.cos(clashAngle) * (sep + radial) + tx * spread));
+      const ey = Math.max(24, Math.min(height - 24, cy + Math.sin(clashAngle) * (sep + radial) + ty * spread));
+      const eu = createUnit({
+        team: 'enemy',
+        type: enemyType,
+        x: ex,
+        y: ey,
+        hp: eSpec.hp * 1.15,
+        damage: eSpec.damage,
+        marchAngle: clashAngle + Math.PI,
+      });
+      eu.spawnAnim = immediate ? 1 : 0;
+      units.push(eu);
+    }
+
+    for (let i = 0; i < pCount; i++) {
+      const spread = (i - (pCount - 1) / 2) * 18;
+      const radial = (i % 2) * 14;
+      const px = Math.max(24, Math.min(width - 24, cx - Math.cos(clashAngle) * (sep + radial) + tx * spread));
+      const py = Math.max(24, Math.min(height - 24, cy - Math.sin(clashAngle) * (sep + radial) + ty * spread));
+      const pu = createUnit({
+        team: 'player',
+        type: playerType,
+        x: px,
+        y: py,
+        hp: pSpec.hp * 1.15,
+        damage: pSpec.damage,
+        marchAngle: clashAngle,
+      });
+      pu.age = 4.5;
+      pu.spawnAnim = immediate ? 1 : 0;
+      units.push(pu);
+    }
+  }
+
+  function stepMenuBackgroundBattle(dt) {
+    const prevSfxMuted = sfx.muted;
+    const prevWaveEndMuted = music.waveEndAudio ? music.waveEndAudio.muted : false;
+    sfx.muted = true;
+    if (music.waveEndAudio) music.waveEndAudio.muted = true;
+
+    try {
+      if (!menuBgState.initialized) {
+        menuBgState.initialized = true;
+        menuAttractActive = true;
+        menuBgState.spawnTimer = 1.6;
+        castle.maxHp = CASTLE_MAX_HP;
+        castle.hp = CASTLE_MAX_HP;
+        castle.hitFlash = 0;
+        gold = STARTING_GOLD;
+        castleAge = 2;
+        wave = 3;
+        mods = createDefaultMods();
+        activePerks = {};
+        units = [];
+        projectiles = [];
+        particles = [];
+        coins = [];
+        floatingTexts = [];
+        deployPulses = [];
+        pendingMusters = [];
+        pendingSpawns = [];
+        tutorialPause = null;
+        coinTutorial = null;
+        waveState = 'fighting';
+        const topHudEl = document.getElementById('top-hud');
+        if (topHudEl) topHudEl.classList.add('hidden');
+        overlay.classList.add('start-live-bg');
+
+        // Seed immediate battles on both visible left & right flanks around the modal
+        spawnVisibleMenuBattle('left', true);
+        spawnVisibleMenuBattle('right', true);
+        spawnVisibleMenuBattle('left', false);
+        spawnVisibleMenuBattle('right', false);
+      }
+
+      menuBgState.spawnTimer -= dt;
+      if (menuBgState.spawnTimer <= 0) {
+        menuBgState.spawnTimer = 2.0;
+        const leftCount = units.filter((u) => u.hp > 0 && u.x < centerX).length;
+        const rightCount = units.filter((u) => u.hp > 0 && u.x >= centerX).length;
+        if (leftCount < 14) spawnVisibleMenuBattle('left', false);
+        if (rightCount < 14) spawnVisibleMenuBattle('right', false);
+      }
+
+      // Keep real wave engine in endless fighting state & castle full HP
+      waveState = 'fighting';
+      castle.hp = castle.maxHp;
+      tutorialPause = null;
+      coinTutorial = null;
+      if (pendingSpawns.length === 0) {
+        // Prevent update() from triggering wave-cleared return sequence
+        pendingSpawns.push({ angle: 0, type: 'melee', count: 1, timer: 999, isBoss: false });
+      } else {
+        pendingSpawns[0].timer = 999;
+      }
+
+      for (let i = 0; i < units.length; i++) {
+        if (units[i].spawnAnim !== undefined && units[i].spawnAnim < 1) {
+          units[i].spawnAnim = Math.min(1, units[i].spawnAnim + dt / 0.34);
+        }
+      }
+      state = 'playing';
+      update(dt);
+      state = 'start';
+      screenShake = 0;
+      castle.hitFlash = 0;
+      coins = []; // keep background clean of uncollected coins
+    } finally {
+      sfx.muted = prevSfxMuted;
+      if (music.waveEndAudio) music.waveEndAudio.muted = prevWaveEndMuted;
+    }
   }
 
   // =========================================================================

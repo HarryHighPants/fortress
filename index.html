@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fortress — Castle Defense</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -54,54 +54,46 @@
     <!-- Start / Perk / Pause / End Overlays -->
     <div id="overlay" class="overlay">
       <div class="overlay-card" id="start-card">
-        <div class="badge">10 WAVES • 360° CASTLE DEFENSE</div>
         <h1>Fortress</h1>
+        <p class="start-sub">10 Waves · 360° Castle Defense</p>
 
-        <!-- Live Interactive Matchup Sandbox + Silhouette-First Counter Chart -->
-        <div class="rps-hero">
-          <div class="rps-hero-title">UNIT COUNTERS</div>
-          <canvas id="demo-canvas" class="demo-canvas" width="440" height="118"></canvas>
-          <div class="demo-rows" id="demo-pills">
-            <button type="button" class="demo-row active" data-step="0">
-              <span class="demo-side player-side">
-                <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="player"></canvas>
-                <span class="demo-unit player">Pikemen</span>
-              </span>
-              <span class="demo-mid">halt</span>
-              <span class="demo-side enemy-side">
-                <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="enemy"></canvas>
-                <span class="demo-unit enemy">Cavalry</span>
-              </span>
-            </button>
-            <button type="button" class="demo-row" data-step="1">
-              <span class="demo-side player-side">
-                <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="player"></canvas>
-                <span class="demo-unit player">Archers</span>
-              </span>
-              <span class="demo-mid">snipe</span>
-              <span class="demo-side enemy-side">
-                <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="enemy"></canvas>
-                <span class="demo-unit enemy">Pikemen</span>
-              </span>
-            </button>
-            <button type="button" class="demo-row" data-step="2">
-              <span class="demo-side player-side">
-                <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="player"></canvas>
-                <span class="demo-unit player">Cavalry</span>
-              </span>
-              <span class="demo-mid">rush</span>
-              <span class="demo-side enemy-side">
-                <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="enemy"></canvas>
-                <span class="demo-unit enemy">Archers</span>
-              </span>
-            </button>
+        <div class="start-counters">
+          <div class="start-counter-row">
+            <span class="demo-side player-side">
+              <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="player"></canvas>
+              <span class="demo-unit player">Pikemen</span>
+            </span>
+            <span class="demo-mid">halt</span>
+            <span class="demo-side enemy-side">
+              <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="enemy"></canvas>
+              <span class="demo-unit enemy">Cavalry</span>
+            </span>
+          </div>
+          <div class="start-counter-row">
+            <span class="demo-side player-side">
+              <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="player"></canvas>
+              <span class="demo-unit player">Archers</span>
+            </span>
+            <span class="demo-mid">snipe</span>
+            <span class="demo-side enemy-side">
+              <canvas class="row-sprite" width="32" height="24" data-unit="melee" data-team="enemy"></canvas>
+              <span class="demo-unit enemy">Pikemen</span>
+            </span>
+          </div>
+          <div class="start-counter-row">
+            <span class="demo-side player-side">
+              <canvas class="row-sprite" width="32" height="24" data-unit="cavalry" data-team="player"></canvas>
+              <span class="demo-unit player">Cavalry</span>
+            </span>
+            <span class="demo-mid">rush</span>
+            <span class="demo-side enemy-side">
+              <canvas class="row-sprite" width="32" height="24" data-unit="ranged" data-team="enemy"></canvas>
+              <span class="demo-unit enemy">Archers</span>
+            </span>
           </div>
         </div>
 
-        <div class="start-highlights">
-          <div class="highlight-pill">🏰 Survive <strong>10 Waves</strong> from every direction</div>
-          <div class="highlight-pill">🧭 Press <code>1</code> <code>2</code> <code>3</code> to switch troop type and <strong>click</strong> to deploy (<strong>1 gold</strong> each)</div>
-        </div>
+        <p class="start-hint"><code>1</code> <code>2</code> <code>3</code> to switch troops · <strong>Click</strong> to deploy</p>
 
         <button id="btn-start" class="primary-btn">Defend the Castle</button>
       </div>
@@ -176,7 +168,7 @@
                 <span class="age-arrow">→</span>
                 <span class="age-up-main">⬆️ Age II: Timber Fort</span>
               </div>
-              <span class="age-up-cost">🪙 20g</span>
+              <span class="age-up-cost">🪙 10g</span>
             </div>
             <span class="age-up-sub">100% Repair • +40% Keep HP • +20% Unit HP/DMG • +10% Speed • -22% Spawn Time</span>
           </button>
@@ -255,6 +247,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=4"></script>
+  <script src="balance.js?v=3"></script>
+  <script src="game.js?v=6"></script>
 </body>
 </html>
