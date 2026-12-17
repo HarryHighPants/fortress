@@ -34,6 +34,7 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -517,7 +518,9 @@ body {
   align-items: center;
   justify-content: center;
   z-index: 20;
-  padding: 20px;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .overlay.start-live-bg {
@@ -584,6 +587,9 @@ body {
 .overlay-card {
   max-width: 660px;
   width: 100%;
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: rgba(15, 23, 42, 0.96);
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 20px;
@@ -1001,8 +1007,197 @@ body {
   line-height: 1.45;
 }
 
-@media (max-width: 720px) {
+/* =========================================================================
+   MOBILE & COMPACT VIEWPORT RESPONSIVENESS
+   ========================================================================= */
+@media (max-width: 720px), (max-height: 720px) {
+  #top-hud {
+    top: max(8px, env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .hud-left {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .overlay-card {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+
+  .overlay-card h1 {
+    font-size: 26px;
+    margin-bottom: 6px;
+  }
+
+  .badge {
+    font-size: 10px;
+    padding: 3px 10px;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: 12.5px;
+    margin-bottom: 12px;
+  }
+
+  /* Compact Perk Screen: horizontal perk cards so all 3 + Age Up + Reroll fit cleanly on one phone screen */
+  #perk-card {
+    padding: 14px 14px 16px;
+  }
+
+  #perk-card h1 {
+    font-size: 22px;
+    margin-bottom: 2px;
+  }
+
+  #perk-card .subtitle {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .between-round-stats {
+    padding: 8px 10px;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .between-stat-label {
+    font-size: 10px;
+  }
+
+  .between-stat-val {
+    font-size: 13px;
+  }
+
+  .perk-tip {
+    font-size: 11.5px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+  }
+
+  .age-upgrade-row {
+    margin-bottom: 10px;
+  }
+
+  .age-up-btn {
+    padding: 9px 11px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+
+  .age-up-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .age-up-main {
+    font-size: 12.5px;
+  }
+
+  .age-name,
+  .age-arrow {
+    display: none;
+  }
+
+  .age-up-sub {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
   .perk-grid {
     grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .perk-btn {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    text-align: left;
+    gap: 2px 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+
+  .perk-btn:hover {
+    transform: none;
+  }
+
+  .perk-icon {
+    grid-row: 1 / span 2;
+    font-size: 26px;
+    text-align: center;
+  }
+
+  .perk-name {
+    font-size: 13.5px;
+  }
+
+  .perk-desc {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  .perk-reroll-btn {
+    margin-top: 10px;
+    padding: 9px 16px;
+    font-size: 13px;
+    width: 100%;
+  }
+
+  #start-card {
+    max-width: 340px;
+    padding: 22px 20px 20px;
+  }
+
+  .start-sub {
+    margin-bottom: 14px;
+  }
+
+  .start-counters {
+    padding: 10px 0;
+    margin-bottom: 14px;
+    gap: 6px;
+  }
+
+  .start-hint {
+    font-size: 11.5px;
+    margin-bottom: 14px;
+  }
+
+  .primary-btn {
+    width: 100%;
+    padding: 12px 20px;
+    font-size: 14.5px;
+  }
+
+  .final-stats {
+    gap: 8px;
+    margin: 14px 0 16px;
+  }
+
+  .final-stat {
+    padding: 10px 8px;
+  }
+
+  .final-val {
+    font-size: 19px;
+  }
+
+  .pause-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pause-actions .primary-btn,
+  .pause-actions .secondary-btn {
+    width: 100%;
+    padding: 11px 16px;
   }
 }
