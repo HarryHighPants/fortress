@@ -530,7 +530,15 @@ body {
 
 #start-card {
   max-width: 400px;
-  padding: 28px 28px 26px;
+  padding: 24px 28px 26px;
+}
+
+.start-logo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 8px;
+  filter: drop-shadow(0 6px 16px rgba(251, 191, 36, 0.22)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
 #start-card h1 {
@@ -1153,7 +1161,13 @@ body {
 
   #start-card {
     max-width: 340px;
-    padding: 22px 20px 20px;
+    padding: 18px 20px 20px;
+  }
+
+  .start-logo {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 6px;
   }
 
   .start-sub {
